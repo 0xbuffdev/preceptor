@@ -1,3 +1,4 @@
+import type { MemoryMutationResponse } from "./memory";
 import type { Capability, InstructionIntent, InstructionPlan, LessonReference } from "./policy";
 
 export interface SessionLimits {
@@ -67,6 +68,7 @@ export interface SessionUsage {
   readonly contextBytes: number;
   readonly modelOutputBytes: number;
   readonly toolResultBytes: number;
+  readonly memoryItems: number;
   readonly adapterReportedUsage: readonly ReportedUsage[];
 }
 
@@ -84,12 +86,15 @@ export type ToolReason =
   | "provider_denied"
   | "provider_unavailable"
   | "transient"
-  | "provider_failure";
+  | "provider_failure"
+  | "memory_not_eligible"
+  | "memory_declined";
 
 export interface ToolOutcome {
   readonly operation?: Capability;
   readonly status: "completed" | "incomplete_context" | "denied" | "invalid_input" | "unavailable";
   readonly reason?: ToolReason;
+  readonly mutation?: MemoryMutationResponse;
 }
 
 export interface SessionProvenance {

@@ -12,11 +12,21 @@ import {
   oneOf,
   record,
 } from "../validation/data";
+import { MemoryDispatcher } from "./memory";
 
 export function descriptors(plan: InstructionPlan): ToolDescriptor[] {
   const result: ToolDescriptor[] = [];
   if (plan.capabilities.includes("lesson.read"))
     result.push({ operation: "lesson.read", arguments: [] });
+  if (plan.capabilities.includes("memory.recall"))
+    result.push({ operation: "memory.recall", arguments: ["topic", "limit"] });
+  if (plan.capabilities.includes("memory.remember"))
+    result.push({
+      operation: "memory.remember",
+      arguments: ["kind", "text", "factId", "expectedRevision"],
+    });
+  if (plan.capabilities.includes("memory.forget"))
+    result.push({ operation: "memory.forget", arguments: ["factId", "expectedRevision"] });
   if (plan.capabilities.includes("practice.suggest"))
     result.push({ operation: "practice.suggest", arguments: ["topic", "objective"] });
   return result;
@@ -26,6 +36,7 @@ export class Dispatcher {
   readonly outcomes: ToolOutcome[] = [];
   readonly context: ToolContext[] = [];
   private readonly seen = new Set<string>();
+  private readonly memory: MemoryDispatcher;
   source?: LessonReference;
   incomplete = false;
 
@@ -35,17 +46,43 @@ export class Dispatcher {
     private readonly ports: SessionPorts,
     private readonly budget: Budget,
     private readonly deadline: Deadline,
-  ) {}
+  ) {
+    this.memory = new MemoryDispatcher(ports.memory, policy.sessionId, budget, deadline);
+  }
+
+  noteModelInvocation(context: readonly ToolContext[]) {
+    this.memory.noteModelInvocation(context);
+  }
 
   private save(result: ToolContext): ToolContext {
     this.deadline.check();
-    this.budget.toolContext(result);
-    const { status, operation, reason } = result;
-    this.outcomes.push({
+    const { status, operation, reason, mutation } = result;
+    const outcome = {
       status,
       ...(operation ? { operation } : {}),
       ...(reason ? { reason } : {}),
-    });
+      ...(mutation ? { mutation } : {}),
+    };
+    // Preserve a validated admission receipt even if assembling later context fails.
+    if (mutation?.kind === "applied") {
+      this.outcomes.push(outcome);
+    }
+    this.budget.toolContext(result);
+    // Retain each recall's call identity and original completeness while
+    // projecting only still-current facts. Previously charged bytes stay charged.
+    for (const [index, previous] of this.context.entries()) {
+      if (!previous.memory) continue;
+      const facts = previous.memory.facts.filter(
+        (fact) =>
+          !(mutation?.kind === "applied" && mutation.factId === fact.factId) &&
+          !result.memory?.facts.some(
+            (next) => next.factId === fact.factId && next.revision > fact.revision,
+          ),
+      );
+      if (facts.length !== previous.memory.facts.length)
+        this.context[index] = { ...previous, memory: { ...previous.memory, facts } };
+    }
+    if (mutation?.kind !== "applied") this.outcomes.push(outcome);
     this.context.push(result);
     if (status !== "completed") this.incomplete = true;
     return result;
@@ -92,7 +129,11 @@ export class Dispatcher {
     if (!oneOf(call.operation, CAPABILITIES))
       return this.failure("denied", "unknown_operation", undefined, callId);
     const operation = call.operation;
-    if (operation !== "lesson.read" && operation !== "practice.suggest")
+    if (
+      operation !== "lesson.read" &&
+      operation !== "practice.suggest" &&
+      !this.memory.installed(operation)
+    )
       return this.failure("denied", "not_installed", operation, callId);
     if (!this.permitted(operation))
       return this.failure("denied", "not_permitted", operation, callId);
@@ -103,6 +144,8 @@ export class Dispatcher {
         return this.failure("invalid_input", "invalid_arguments", operation, callId);
       return this.lesson(callId);
     }
+    if (operation !== "practice.suggest")
+      return this.save(await this.memory.dispatch(operation, call.arguments, callId));
     const args = record(call.arguments, ["topic", "objective"]);
     if (
       !args ||

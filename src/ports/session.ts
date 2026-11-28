@@ -1,3 +1,9 @@
+import type {
+  MemoryFact,
+  MemoryForgetRequest,
+  MemoryRecallRequest,
+  MemoryRememberRequest,
+} from "../contracts/memory";
 import type { InstructionPlan, LessonReference } from "../contracts/policy";
 import type {
   HistoryMessage,
@@ -7,8 +13,19 @@ import type {
   ToolOutcome,
 } from "../contracts/session";
 
+import type { MemoryPort } from "./memory";
+
 export type ToolDescriptor =
   | { readonly operation: "lesson.read"; readonly arguments: readonly [] }
+  | { readonly operation: "memory.recall"; readonly arguments: readonly ["topic", "limit"] }
+  | {
+      readonly operation: "memory.remember";
+      readonly arguments: readonly ["kind", "text", "factId", "expectedRevision"];
+    }
+  | {
+      readonly operation: "memory.forget";
+      readonly arguments: readonly ["factId", "expectedRevision"];
+    }
   | {
       readonly operation: "practice.suggest";
       readonly arguments: readonly ["topic", "objective"];
@@ -19,6 +36,21 @@ export type ToolRequest =
       readonly callId: string;
       readonly operation: "lesson.read";
       readonly arguments: Readonly<Record<string, never>>;
+    }
+  | {
+      readonly callId: string;
+      readonly operation: "memory.recall";
+      readonly arguments: MemoryRecallRequest;
+    }
+  | {
+      readonly callId: string;
+      readonly operation: "memory.remember";
+      readonly arguments: MemoryRememberRequest;
+    }
+  | {
+      readonly callId: string;
+      readonly operation: "memory.forget";
+      readonly arguments: MemoryForgetRequest;
     }
   | {
       readonly callId: string;
@@ -53,6 +85,10 @@ export type ToolContext = ToolOutcome & {
   readonly callId?: string;
   readonly lesson?: Extract<LessonResponse, { kind: "excerpt" }>;
   readonly suggestions?: readonly string[];
+  readonly memory?: {
+    readonly facts: readonly MemoryFact[];
+    readonly completeness: "complete" | "truncated";
+  };
 };
 
 export interface ModelInput {
@@ -83,6 +119,7 @@ export interface ModelPort extends ModelIdentity {
 }
 
 export interface SessionPorts {
+  readonly memory?: MemoryPort;
   readonly model?: ModelPort;
   readonly lesson?: (
     reference: LessonReference,

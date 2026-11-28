@@ -21,6 +21,7 @@ export class Budget {
   private toolBytes = 0;
   private toolResponseCredit = 0;
   private input = 0;
+  private recalled = 0;
   private reported: ReportedUsage[] = [];
 
   constructor(readonly limits: SessionLimits) {}
@@ -103,6 +104,11 @@ export class Budget {
     this.toolResponseCredit = 0;
   }
 
+  recallItems(count: number) {
+    if (count > this.limits.memoryItems - this.recalled) this.fail("memoryItems");
+    this.recalled += count;
+  }
+
   inputContext(bytes: number) {
     this.input = bytes;
   }
@@ -119,6 +125,7 @@ export class Budget {
   remaining(elapsedMs: number): SessionLimits {
     return {
       ...this.limits,
+      memoryItems: this.limits.memoryItems - this.recalled,
       modelRequests: this.limits.modelRequests - this.requests,
       toolAttempts: this.limits.toolAttempts - this.attempts,
       retries: this.limits.retries - this.retryCount,
@@ -138,6 +145,7 @@ export class Budget {
       inputBytes: this.input,
       modelOutputBytes: this.output,
       toolResultBytes: this.toolBytes,
+      memoryItems: this.recalled,
       adapterReportedUsage: this.reported.map((entry) => ({ ...entry })),
     };
   }

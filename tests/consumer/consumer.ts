@@ -1,6 +1,7 @@
 import {
   type HostPolicy,
   type InstructionRequest,
+  type MemoryPort,
   type ModelPort,
   POLICY_REVISION,
   planInstruction,
@@ -39,9 +40,12 @@ const adapter: ModelPort = {
     text: input.context.learner.text,
   }),
 };
+const memory: MemoryPort = {
+  recall: async () => ({ kind: "facts", facts: [], completeness: "complete" }),
+};
 const session: SessionResult = await runInstruction(
   host,
   { assistance: "generate", text: "Recall" },
-  { model: adapter },
+  { model: adapter, memory },
 );
 if (session.status === "completed") console.log(session.advisory);

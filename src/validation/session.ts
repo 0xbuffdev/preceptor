@@ -7,6 +7,7 @@ import {
   type SessionRequest,
 } from "../contracts/session";
 import { INTENTS } from "../contracts/vocabulary";
+import type { MemoryPort } from "../ports/memory";
 import type { ModelPort, SessionPorts } from "../ports/session";
 import { boundedArray, identifier, oneOf, record } from "./data";
 
@@ -88,7 +89,7 @@ export function sessionRequest(value: unknown): SessionRequest | undefined {
 }
 
 export function sessionPorts(value: unknown): SessionPorts | undefined {
-  const data = record(value, ["model", "lesson", "practice"]);
+  const data = record(value, ["model", "lesson", "practice", "memory"]);
   if (!data) return;
   let model: ModelPort | undefined;
   if (Object.hasOwn(data, "model")) {
@@ -106,10 +107,30 @@ export function sessionPorts(value: unknown): SessionPorts | undefined {
       generate: adapter.generate as ModelPort["generate"],
     };
   }
+  let memory: MemoryPort | undefined;
+  if (Object.hasOwn(data, "memory")) {
+    const adapter = record(data.memory, ["recall", "remember", "forget"]);
+    if (!adapter) return;
+    for (const key of ["recall", "remember", "forget"] as const) {
+      if (Object.hasOwn(adapter, key) && typeof adapter[key] !== "function") return;
+    }
+    memory = {
+      ...(typeof adapter.recall === "function"
+        ? { recall: adapter.recall as NonNullable<MemoryPort["recall"]> }
+        : {}),
+      ...(typeof adapter.remember === "function"
+        ? { remember: adapter.remember as NonNullable<MemoryPort["remember"]> }
+        : {}),
+      ...(typeof adapter.forget === "function"
+        ? { forget: adapter.forget as NonNullable<MemoryPort["forget"]> }
+        : {}),
+    };
+  }
   if (Object.hasOwn(data, "lesson") && typeof data.lesson !== "function") return;
   if (Object.hasOwn(data, "practice") && typeof data.practice !== "function") return;
   return {
     ...(model ? { model } : {}),
+    ...(memory ? { memory } : {}),
     ...(typeof data.lesson === "function"
       ? { lesson: data.lesson as NonNullable<SessionPorts["lesson"]> }
       : {}),

@@ -1,3 +1,15 @@
+export type {
+  MemoryFact,
+  MemoryForgetRequest,
+  MemoryInvocation,
+  MemoryKind,
+  MemoryMutationResponse,
+  MemoryProposal,
+  MemoryRecallQuery,
+  MemoryRecallRequest,
+  MemoryRecallResponse,
+  MemoryRememberRequest,
+} from "./contracts/memory";
 export {
   type Capability,
   type CapabilityDenial,
@@ -27,6 +39,7 @@ export {
   type ToolReason,
 } from "./contracts/session";
 export { planInstruction } from "./policy/plan";
+export type { MemoryLifecyclePort, MemoryPort } from "./ports/memory";
 export type {
   LessonResponse,
   ModelInput,

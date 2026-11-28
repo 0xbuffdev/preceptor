@@ -124,7 +124,10 @@ export async function runInstruction(
     const installed = policy.installed.filter(
       (capability) =>
         (capability === "lesson.read" && ports?.lesson !== undefined) ||
-        (capability === "practice.suggest" && ports?.practice !== undefined),
+        (capability === "practice.suggest" && ports?.practice !== undefined) ||
+        (capability === "memory.recall" && ports?.memory?.recall !== undefined) ||
+        (capability === "memory.remember" && ports?.memory?.remember !== undefined) ||
+        (capability === "memory.forget" && ports?.memory?.forget !== undefined),
     );
     policy = { ...policy, installed };
     const plan = planInstruction(policy, {
@@ -188,6 +191,7 @@ export async function runInstruction(
       const raw = await deadline.invoke((signal) => {
         // The deadline has checked cancellation immediately before this callback.
         budget.modelRequest();
+        dispatcher?.noteModelInvocation(next.context.toolResults);
         provenance = { policyRevision: POLICY_REVISION, model: identity };
         return model.generate(next, signal);
       });
