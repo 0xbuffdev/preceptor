@@ -76,6 +76,7 @@ export type ToolReason =
   | "invalid_arguments"
   | "not_permitted"
   | "not_installed"
+  | "truncated"
   | "source_mismatch"
   | "malformed_result"
   | "not_found"

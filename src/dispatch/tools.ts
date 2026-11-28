@@ -2,7 +2,7 @@ import type { Capability, HostPolicy, InstructionPlan, LessonReference } from ".
 import type { ToolOutcome, ToolReason } from "../contracts/session";
 import { CAPABILITIES } from "../contracts/vocabulary";
 import type { PracticeRequest, SessionPorts, ToolContext, ToolDescriptor } from "../ports/session";
-import { Budget, RunFault } from "../session/budget";
+import { type Budget, RunFault } from "../session/budget";
 import type { Deadline } from "../session/deadline";
 import {
   boundedArray,
@@ -78,12 +78,17 @@ export class Dispatcher {
   async dispatch(raw: unknown): Promise<ToolContext> {
     this.deadline.check();
     this.budget.toolAttempt();
-    const call = record(raw, ["callId", "operation", "arguments"]);
-    if (!call || !identifier(call.callId)) return this.failure("invalid_input", "invalid_call");
-    const callId = call.callId;
+    // The model response has already been copied into bounded inert data.
+    const callId: unknown =
+      typeof raw === "object" && raw !== null
+        ? Object.getOwnPropertyDescriptor(raw, "callId")?.value
+        : undefined;
+    if (!identifier(callId)) return this.failure("invalid_input", "invalid_call");
     if (this.seen.has(callId))
       return this.failure("invalid_input", "duplicate_call_id", undefined, callId);
     this.seen.add(callId);
+    const call = record(raw, ["callId", "operation", "arguments"]);
+    if (!call) return this.failure("invalid_input", "invalid_call", undefined, callId);
     if (!oneOf(call.operation, CAPABILITIES))
       return this.failure("denied", "unknown_operation", undefined, callId);
     const operation = call.operation;
@@ -176,28 +181,34 @@ export class Dispatcher {
         "completeness",
       ]);
       if (
-        !data ||
-        data.kind !== "excerpt" ||
+        data?.kind !== "excerpt" ||
         !identifier(data.documentRef) ||
         !identifier(data.revision) ||
         typeof data.text !== "string" ||
         typeof data.bytes !== "number" ||
         !Number.isSafeInteger(data.bytes) ||
         !oneOf(data.completeness, ["complete", "truncated"] as const)
+      )
         return this.failure("unavailable", "malformed_result", operation, callId);
       if (data.documentRef !== reference.documentRef || data.revision !== reference.revision)
         return this.failure("unavailable", "source_mismatch", operation, callId);
       const bytes = byteLength(data.text);
       if (bytes > this.budget.limits.lessonBytes) this.budget.fail("lessonBytes");
-      if (bytes !== data.bytes) return this.failure("unavailable", "malformed_result", operation, callId);
+      if (bytes !== data.bytes)
+        return this.failure("unavailable", "malformed_result", operation, callId);
       this.source = { ...reference };
       return this.save({
         status: data.completeness === "complete" ? "completed" : "incomplete_context",
+        ...(data.completeness === "truncated" ? { reason: "truncated" as const } : {}),
         operation,
         ...(callId ? { callId } : {}),
         lesson: {
-          kind: "excerpt", documentRef: reference.documentRef, revision: reference.revision,
-          text: data.text, bytes, completeness: data.completeness,
+          kind: "excerpt",
+          documentRef: reference.documentRef,
+          revision: reference.revision,
+          text: data.text,
+          bytes,
+          completeness: data.completeness,
         },
       });
     }
@@ -220,15 +231,27 @@ export class Dispatcher {
     }
     const result = this.budget.toolResponse(raw);
     const unavailable = record(result, ["kind", "reason"]);
-    if (unavailable?.kind === "unavailable" &&
-        oneOf(unavailable.reason, ["denied", "transient", "unavailable"] as const)) {
-      const reason = unavailable.reason === "denied" ? "provider_denied" :
-        unavailable.reason === "unavailable" ? "provider_unavailable" : "transient";
-      return this.failure(unavailable.reason === "denied" ? "denied" : "unavailable", reason, operation, callId);
+    if (
+      unavailable?.kind === "unavailable" &&
+      oneOf(unavailable.reason, ["denied", "transient", "unavailable"] as const)
+    ) {
+      const reason =
+        unavailable.reason === "denied"
+          ? "provider_denied"
+          : unavailable.reason === "unavailable"
+            ? "provider_unavailable"
+            : "transient";
+      return this.failure(
+        unavailable.reason === "denied" ? "denied" : "unavailable",
+        reason,
+        operation,
+        callId,
+      );
     }
     const data = record(result, ["kind", "suggestions"]);
     const suggestions = boundedArray(data?.suggestions, 16);
-    if (data?.kind !== "suggestions" || !suggestions) return this.failure("unavailable", "malformed_result", operation, callId);
+    if (data?.kind !== "suggestions" || !suggestions)
+      return this.failure("unavailable", "malformed_result", operation, callId);
     const texts: string[] = [];
     for (const item of suggestions) {
       if (typeof item !== "string" || byteLength(item) > 4096)

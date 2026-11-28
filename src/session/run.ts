@@ -54,8 +54,9 @@ function modelReply(raw: unknown, identity: ModelIdentity, budget: Budget) {
     return { kind: "final" as const, text: response.text };
   }
   if (response.kind === "tools" && record(response, ["kind", "attribution", "usage", "requests"])) {
-    const requests = boundedArray(response.requests, 16);
+    const requests = boundedArray(response.requests, 64);
     if (!requests?.length) return malformed();
+    if (requests.length > 16) budget.fail("toolAttempts");
     return { kind: "tools" as const, requests };
   }
   if (
