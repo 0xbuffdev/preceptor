@@ -122,7 +122,13 @@ export function projectCommittedSummary(
         known.decisionId !== prior.decisionId ||
         known.revision !== prior.revision)
     )
-      return { status: "conflict", projection: withhold(prior) };
+      return {
+        status: "conflict",
+        projection: withhold(prior),
+        ...(known.decisionId !== prior.decisionId
+          ? { conflictingDecisionId: known.decisionId }
+          : {}),
+      };
     const identity =
       known ??
       (prior?.eventId === event.eventId

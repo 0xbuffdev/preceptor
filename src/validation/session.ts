@@ -47,7 +47,9 @@ export function sessionOptions(value: unknown): SessionOptions | undefined {
   };
   if (!result.limits || typeof result.requiredLesson !== "boolean") return;
   if (Object.hasOwn(data, "signal") && !(data.signal instanceof AbortSignal)) return;
-  const summary = Object.hasOwn(data, "summary") ? summaryReadAuthorization(data.summary) : undefined;
+  const summary = Object.hasOwn(data, "summary")
+    ? summaryReadAuthorization(data.summary)
+    : undefined;
   if (Object.hasOwn(data, "summary") && !summary) return;
   return {
     ...(summary ? { summary } : {}),

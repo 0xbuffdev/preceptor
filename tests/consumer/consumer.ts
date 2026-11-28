@@ -1,12 +1,17 @@
 import {
+  type CommittedSummaryEvent,
   type HostPolicy,
   type InstructionRequest,
   type MemoryPort,
   type ModelPort,
   POLICY_REVISION,
   planInstruction,
+  projectCommittedSummary,
   runInstruction,
+  SUMMARY_SCHEMA_VERSION,
   type SessionResult,
+  type SummaryAuthorization,
+  type SummaryReadPort,
 } from "@0xbuff/preceptor";
 
 const host: HostPolicy = {
@@ -49,3 +54,37 @@ const session: SessionResult = await runInstruction(
   { model: adapter, memory },
 );
 if (session.status === "completed") console.log(session.advisory);
+
+const authorization: SummaryAuthorization = {
+  scopeRef: "synthetic-scope",
+  decisionId: "synthetic-decision",
+  sourceRef: "synthetic-source",
+  courseRef: "synthetic-course",
+  outcomeRef: "synthetic-outcome",
+  sourcePolicyRevision: "1",
+  consent: true,
+};
+const committed: CommittedSummaryEvent = {
+  scopeRef: authorization.scopeRef,
+  decisionId: authorization.decisionId,
+  sourceRef: authorization.sourceRef,
+  courseRef: authorization.courseRef,
+  outcomeRef: authorization.outcomeRef,
+  sourcePolicyRevision: authorization.sourcePolicyRevision,
+  schemaVersion: SUMMARY_SCHEMA_VERSION,
+  committed: true,
+  eventId: "event",
+  revision: 1,
+  disposition: "credited",
+};
+const projected = projectCommittedSummary(authorization, undefined, committed);
+if ("projection" in projected) {
+  const projection = projected.projection;
+  const summary: SummaryReadPort = async () => ({ kind: "projection", projection });
+  await runInstruction(
+    host,
+    { assistance: "generate", text: "Explain" },
+    { model: adapter, summary },
+    { summary: { ...authorization, revision: 1 } },
+  );
+}

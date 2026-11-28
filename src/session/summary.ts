@@ -24,7 +24,14 @@ export async function readSummary(
       return { status: "unavailable" };
     throw error;
   }
-  const data = budget.read(raw, Math.min(8192, budget.limits.contextBytes), "contextBytes").value;
+  let data: unknown;
+  try {
+    data = budget.read(raw, Math.min(8192, budget.limits.contextBytes), "contextBytes").value;
+  } catch (error) {
+    if (error instanceof RunFault && error.failure.reason === "malformed_response")
+      return { status: "malformed" };
+    throw error;
+  }
   const unavailable = record(data, ["kind", "reason"]);
   if (unavailable?.kind === "unavailable") {
     if (unavailable.reason === "denied") return { status: "denied" };
