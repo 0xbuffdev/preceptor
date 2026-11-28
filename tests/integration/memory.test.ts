@@ -115,10 +115,10 @@ describe("memory session dispatch", () => {
           },
           (input) => {
             expect(input.context.toolResults[0]).toMatchObject({
-            callId: "recall",
-            status: "completed",
-            memory: { facts: [unrelated], completeness: "complete" },
-          });
+              callId: "recall",
+              status: "completed",
+              memory: { facts: [unrelated], completeness: "complete" },
+            });
             expect(input.context.toolResults[1]?.mutation).toMatchObject({ kind: "applied" });
             expect(JSON.stringify(input.context)).not.toContain(fact.text);
             expect(input.remaining.memoryItems).toBe(0);
