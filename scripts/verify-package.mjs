@@ -74,8 +74,8 @@ for (const script of [
 // Check the explicit policy-only module graph before packaging.
 const sourceEdges = {
   "index.ts": ["./contracts/policy", "./policy/plan"],
-  "contracts/policy.ts": [],
-  "contracts/vocabulary.ts": ["./policy"],
+  "contracts/policy.ts": ["./vocabulary"],
+  "contracts/vocabulary.ts": [],
   "validation/policy.ts": ["../contracts/policy", "../contracts/vocabulary"],
   "policy/capabilities.ts": ["../contracts/policy", "../contracts/vocabulary"],
   "strategy/select.ts": ["../contracts/policy"],

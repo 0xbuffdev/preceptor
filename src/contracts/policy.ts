@@ -1,28 +1,10 @@
+import type { CAPABILITIES, INTENTS, MODES } from "./vocabulary";
+
 export const POLICY_REVISION = "preceptor-policy-v1";
 
-export type InstructionMode =
-  | "guided_learning"
-  | "ungraded_practice"
-  | "retrieval_coaching"
-  | "defense_preparation"
-  | "assessment_locked";
-
-export type Capability =
-  | "lesson.read"
-  | "memory.recall"
-  | "memory.remember"
-  | "memory.forget"
-  | "practice.suggest";
-
-export type InstructionIntent =
-  | "explain"
-  | "question"
-  | "hint"
-  | "practice"
-  | "reflect"
-  | "retrieve"
-  | "prepare"
-  | "process";
+export type InstructionMode = (typeof MODES)[number];
+export type Capability = (typeof CAPABILITIES)[number];
+export type InstructionIntent = (typeof INTENTS)[number];
 
 export type TeachingStrategy = Exclude<InstructionIntent, "prepare" | "process"> | "pause";
 
@@ -30,6 +12,7 @@ export interface LessonReference {
   readonly documentRef: string;
   readonly revision: string;
   readonly visibility: "public" | "restricted";
+  readonly kind: "lesson" | "assessment_criteria";
 }
 
 export interface HostPolicy {

@@ -60,16 +60,22 @@ function capabilities(value: unknown): Capability[] | undefined {
 }
 
 function lesson(value: unknown): LessonReference | undefined {
-  const data = record(value, ["documentRef", "revision", "visibility"]);
+  const data = record(value, ["documentRef", "revision", "visibility", "kind"]);
   if (
     !data ||
     !identifier(data.documentRef) ||
     !identifier(data.revision) ||
-    !oneOf(data.visibility, ["public", "restricted"] as const)
+    !oneOf(data.visibility, ["public", "restricted"] as const) ||
+    !oneOf(data.kind, ["lesson", "assessment_criteria"] as const)
   ) {
     return;
   }
-  return { documentRef: data.documentRef, revision: data.revision, visibility: data.visibility };
+  return {
+    documentRef: data.documentRef,
+    revision: data.revision,
+    visibility: data.visibility,
+    kind: data.kind,
+  };
 }
 
 function signals(value: unknown): NonNullable<HostPolicy["signals"]> | undefined {

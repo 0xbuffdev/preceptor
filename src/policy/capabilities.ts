@@ -17,7 +17,10 @@ function denial(
   if (!policy.installed.includes(capability)) return "not_installed";
   if (capability === "lesson.read") {
     if (!policy.lesson) return "lesson_unavailable";
-    if (policy.mode === "defense_preparation" && policy.lesson.visibility !== "public") {
+    if (
+      policy.mode === "defense_preparation" &&
+      (policy.lesson.visibility !== "public" || policy.lesson.kind !== "assessment_criteria")
+    ) {
       return "public_criteria_required";
     }
   }

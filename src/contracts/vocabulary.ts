@@ -1,12 +1,10 @@
-import type { Capability, InstructionIntent, InstructionMode } from "./policy";
-
 export const MODES = [
   "guided_learning",
   "ungraded_practice",
   "retrieval_coaching",
   "defense_preparation",
   "assessment_locked",
-] as const satisfies readonly InstructionMode[];
+] as const;
 
 export const CAPABILITIES = [
   "lesson.read",
@@ -14,7 +12,7 @@ export const CAPABILITIES = [
   "memory.remember",
   "memory.forget",
   "practice.suggest",
-] as const satisfies readonly Capability[];
+] as const;
 
 export const INTENTS = [
   "explain",
@@ -25,4 +23,4 @@ export const INTENTS = [
   "retrieve",
   "prepare",
   "process",
-] as const satisfies readonly InstructionIntent[];
+] as const;

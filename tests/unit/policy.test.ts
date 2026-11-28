@@ -68,7 +68,12 @@ function host(mode: InstructionMode = "guided_learning"): HostPolicy {
     grants: capabilities,
     consent: capabilities,
     installed: capabilities,
-    lesson: { documentRef: "example", revision: "1", visibility: "public" },
+    lesson: {
+      documentRef: "example",
+      revision: "1",
+      visibility: "public",
+      kind: mode === "defense_preparation" ? "assessment_criteria" : "lesson",
+    },
   };
 }
 
@@ -159,9 +164,32 @@ describe("instructional policy", () => {
     expect(
       completed({
         ...host("defense_preparation"),
-        lesson: { documentRef: "private", revision: "1", visibility: "restricted" },
+        lesson: {
+          documentRef: "private",
+          revision: "1",
+          visibility: "restricted",
+          kind: "assessment_criteria",
+        },
       }).denials,
     ).toContainEqual({ capability: "lesson.read", reason: "public_criteria_required" });
+    const defense = host("defense_preparation");
+    expect(completed(defense).capabilities).toContain("lesson.read");
+    for (const visibility of ["public", "restricted"] as const) {
+      const ordinaryLesson = {
+        ...defense,
+        lesson: { documentRef: "example", revision: "1", visibility, kind: "lesson" },
+      };
+      const plan = completed(ordinaryLesson);
+      expect(plan.capabilities).not.toContain("lesson.read");
+      expect(plan.denials).toContainEqual({
+        capability: "lesson.read",
+        reason: "public_criteria_required",
+      });
+      expect(plan.capabilities).toEqual(["memory.recall", "practice.suggest"]);
+      expect(completed({ ...ordinaryLesson, mode: "guided_learning" }).capabilities).toContain(
+        "lesson.read",
+      );
+    }
   });
 
   it("is deterministic, detached from the input and insensitive to capability ordering", () => {

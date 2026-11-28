@@ -12,6 +12,12 @@ const host: HostPolicy = {
   grants: [],
   consent: [],
   installed: [],
+  lesson: {
+    documentRef: "example",
+    revision: "1",
+    visibility: "public",
+    kind: "lesson",
+  },
 };
 const request: InstructionRequest = { assistance: "plan" };
 const result = planInstruction(host, request);

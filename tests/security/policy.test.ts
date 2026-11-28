@@ -28,10 +28,28 @@ describe("untrusted policy inputs", () => {
       { ...policy, grants: new Array(6).fill("lesson.read") },
       { ...policy, sessionId: "" },
       { ...policy, sessionId: "é".repeat(129) },
-      { ...policy, lesson: { documentRef: "a", revision: "" } },
       {
         ...policy,
-        lesson: { documentRef: "a", revision: "1", visibility: "public", owner: "other" },
+        lesson: { documentRef: "a", revision: "", visibility: "public", kind: "lesson" },
+      },
+      { ...policy, lesson: { documentRef: "a", revision: "1", visibility: "public" } },
+      {
+        ...policy,
+        lesson: { documentRef: "a", revision: "1", visibility: "public", kind: "unknown" },
+      },
+      {
+        ...policy,
+        lesson: { documentRef: "a", revision: "1", visibility: "public", kind: true },
+      },
+      {
+        ...policy,
+        lesson: {
+          documentRef: "a",
+          revision: "1",
+          visibility: "public",
+          kind: "lesson",
+          owner: "other",
+        },
       },
       { ...policy, signals: { mastery: true } },
       { ...policy, signals: { difficulty: 10 } },
@@ -48,6 +66,15 @@ describe("untrusted policy inputs", () => {
     for (const value of [
       { ...request, mode: "guided_learning" },
       { ...request, grants: ["lesson.read"] },
+      {
+        ...request,
+        lesson: {
+          documentRef: "a",
+          revision: "1",
+          visibility: "public",
+          kind: "assessment_criteria",
+        },
+      },
       { ...request, intent: "grade.write" },
       { ...request, assistance: "unknown" },
       { ...request, intent: undefined },

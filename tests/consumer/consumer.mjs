@@ -20,6 +20,27 @@ assert.deepEqual(preceptor.planInstruction(host, { assistance: "generate" }), {
   policyRevision: preceptor.POLICY_REVISION,
   reason: "model_unavailable",
 });
+const defense = {
+  ...host,
+  mode: "defense_preparation",
+  grants: ["lesson.read"],
+  consent: ["lesson.read"],
+  installed: ["lesson.read"],
+  lesson: { documentRef: "example", revision: "1", visibility: "public", kind: "lesson" },
+};
+const denied = preceptor.planInstruction(defense, { assistance: "plan" });
+assert.equal(denied.status, "completed");
+assert.deepEqual(denied.capabilities, []);
+assert.ok(denied.denials.some((entry) => entry.reason === "public_criteria_required"));
+const permitted = preceptor.planInstruction(
+  {
+    ...defense,
+    lesson: { ...defense.lesson, kind: "assessment_criteria" },
+  },
+  { assistance: "plan" },
+);
+assert.equal(permitted.status, "completed");
+assert.deepEqual(permitted.capabilities, ["lesson.read"]);
 await assert.rejects(import("@0xbuff/preceptor/dist/index.js"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
