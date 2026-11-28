@@ -6,36 +6,7 @@ import {
   POLICY_REVISION,
 } from "../contracts/policy";
 import { CAPABILITIES, INTENTS, MODES } from "../contracts/vocabulary";
-
-function record(value: unknown, allowed: readonly string[]): Record<string, unknown> | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return;
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return;
-  const keys = Reflect.ownKeys(value);
-  if (keys.length > allowed.length) return;
-  const snapshot: Record<string, unknown> = Object.create(null);
-  for (const key of keys) {
-    if (typeof key !== "string" || !allowed.includes(key)) return;
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) return;
-    snapshot[key] = descriptor.value;
-  }
-  return snapshot;
-}
-
-function oneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
-  return options.some((option) => option === value);
-}
-
-function identifier(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 256 &&
-    value.trim() === value &&
-    new TextEncoder().encode(value).length <= 256
-  );
-}
+import { identifier, oneOf, record } from "./data";
 
 function capabilities(value: unknown): Capability[] | undefined {
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return;

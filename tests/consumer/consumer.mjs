@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import * as preceptor from "@0xbuff/preceptor";
 
-assert.deepEqual(Object.keys(preceptor).sort(), ["POLICY_REVISION", "planInstruction"]);
+assert.deepEqual(Object.keys(preceptor).sort(), [
+  "POLICY_REVISION",
+  "SESSION_LIMITS",
+  "planInstruction",
+  "runInstruction",
+]);
 const host = {
   policyRevision: preceptor.POLICY_REVISION,
   sessionId: "offline-example",
@@ -44,3 +49,18 @@ assert.deepEqual(permitted.capabilities, ["lesson.read"]);
 await assert.rejects(import("@0xbuff/preceptor/dist/index.js"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
+
+const session = await preceptor.runInstruction(host, { assistance: "generate", text: "Explain" }, {
+  model: {
+    provider: "fixture",
+    model: "offline",
+    generate: async (input) => ({
+      kind: "final",
+      attribution: { provider: "fixture", model: "offline" },
+      text: input.context.learner.text,
+    }),
+  },
+});
+assert.equal(session.status, "completed");
+assert.equal(session.advisory, "Explain");
+assert.equal(session.usage.modelRequests, 1);
