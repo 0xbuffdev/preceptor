@@ -71,12 +71,27 @@ for (const script of [
 ]) {
   assert.ok(!Object.hasOwn(manifest.scripts, script), script);
 }
-// Check the explicit policy-only module graph before packaging.
+// Check the explicit module graph before packaging.
 const sourceEdges = {
-  "index.ts": ["./contracts/policy", "./policy/plan"],
+  "index.ts": [
+    "./contracts/policy",
+    "./contracts/session",
+    "./policy/plan",
+    "./ports/session",
+    "./session/run",
+  ],
   "contracts/policy.ts": ["./vocabulary"],
   "contracts/vocabulary.ts": [],
-  "validation/policy.ts": ["../contracts/policy", "../contracts/vocabulary"],
+  "contracts/session.ts": ["./policy"],
+  "validation/data.ts": [],
+  "validation/policy.ts": ["../contracts/policy", "../contracts/vocabulary", "./data"],
+  "validation/session.ts": [
+    "../contracts/policy",
+    "../contracts/session",
+    "../contracts/vocabulary",
+    "../ports/session",
+    "./data",
+  ],
   "policy/capabilities.ts": ["../contracts/policy", "../contracts/vocabulary"],
   "strategy/select.ts": ["../contracts/policy"],
   "policy/plan.ts": [
@@ -84,6 +99,30 @@ const sourceEdges = {
     "../strategy/select",
     "../validation/policy",
     "./capabilities",
+  ],
+  "ports/session.ts": ["../contracts/policy", "../contracts/session"],
+  "session/budget.ts": ["../contracts/session", "../validation/data"],
+  "session/deadline.ts": ["./budget"],
+  "dispatch/tools.ts": [
+    "../contracts/policy",
+    "../contracts/session",
+    "../contracts/vocabulary",
+    "../ports/session",
+    "../session/budget",
+    "../session/deadline",
+    "../validation/data",
+  ],
+  "session/run.ts": [
+    "../contracts/policy",
+    "../contracts/session",
+    "../dispatch/tools",
+    "../policy/plan",
+    "../ports/session",
+    "../validation/data",
+    "../validation/policy",
+    "../validation/session",
+    "./budget",
+    "./deadline",
   ],
 };
 const ts = require("typescript");

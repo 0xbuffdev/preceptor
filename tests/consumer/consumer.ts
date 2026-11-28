@@ -1,8 +1,11 @@
 import {
   type HostPolicy,
   type InstructionRequest,
+  type ModelPort,
   POLICY_REVISION,
   planInstruction,
+  runInstruction,
+  type SessionResult,
 } from "@0xbuff/preceptor";
 
 const host: HostPolicy = {
@@ -26,3 +29,19 @@ if (result.status === "completed") {
   const prompt: string | undefined = result.nextActions[0]?.text;
   console.log(strategy, prompt);
 }
+
+const adapter: ModelPort = {
+  provider: "fixture",
+  model: "offline",
+  generate: async (input) => ({
+    kind: "final",
+    attribution: { provider: "fixture", model: "offline" },
+    text: input.context.learner.text,
+  }),
+};
+const session: SessionResult = await runInstruction(
+  host,
+  { assistance: "generate", text: "Recall" },
+  { model: adapter },
+);
+if (session.status === "completed") console.log(session.advisory);
