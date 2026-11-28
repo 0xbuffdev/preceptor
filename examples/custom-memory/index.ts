@@ -54,5 +54,9 @@ const model: ModelPort = {
 };
 
 console.log(
-  await runInstruction(host, { assistance: "generate", text: "Help me practice" }, { memory, model }),
+  await runInstruction(
+    host,
+    { assistance: "generate", text: "Help me practice" },
+    { memory, model },
+  ),
 );

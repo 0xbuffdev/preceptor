@@ -28,9 +28,10 @@ describe("host memory reference contract", () => {
     expect(left.kind).toBe("applied");
     expect(first.active()).toHaveLength(1);
     expect(first.active()[0]?.actor).toBe("model");
-    expect(
-      await a.remember({ ...create, text: "Different" }, invocation(), signal()),
-    ).toEqual({ kind: "declined", reason: "conflict" });
+    expect(await a.remember({ ...create, text: "Different" }, invocation(), signal())).toEqual({
+      kind: "declined",
+      reason: "conflict",
+    });
     expect(await b.recall({ limit: 32, maxFactBytes: 2048 }, signal())).toEqual({
       kind: "facts",
       facts: [],

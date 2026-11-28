@@ -28,10 +28,7 @@ export type MemoryRememberRequest = MemoryObservation &
   (MemoryForgetRequest | { readonly factId?: never; readonly expectedRevision?: never });
 
 export type MemoryProposal = MemoryObservation &
-  (
-    | { readonly action: "create" }
-    | ({ readonly action: "update" } & MemoryForgetRequest)
-  );
+  ({ readonly action: "create" } | ({ readonly action: "update" } & MemoryForgetRequest));
 
 export interface MemoryRecallQuery {
   readonly topic?: string;

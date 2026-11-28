@@ -1,8 +1,4 @@
-import type {
-  MemoryFact,
-  MemoryForgetRequest,
-  MemoryProposal,
-} from "../contracts/memory";
+import type { MemoryFact, MemoryForgetRequest, MemoryProposal } from "../contracts/memory";
 import type { ToolReason } from "../contracts/session";
 import {
   forgetRequest,
@@ -53,15 +49,13 @@ export class MemoryDispatcher {
     return fact?.actor === "model" && fact.revision === target.expectedRevision;
   }
 
-  async dispatch(
-    operation: MemoryOperation,
-    args: unknown,
-    callId: string,
-  ): Promise<ToolContext> {
-    const fail = (
-      status: ToolContext["status"],
-      reason: ToolReason,
-    ): ToolContext => ({ operation, callId, status, reason });
+  async dispatch(operation: MemoryOperation, args: unknown, callId: string): Promise<ToolContext> {
+    const fail = (status: ToolContext["status"], reason: ToolReason): ToolContext => ({
+      operation,
+      callId,
+      status,
+      reason,
+    });
     const remaining = this.budget.remaining(this.deadline.elapsed());
     if (remaining.toolResultBytes === 0) this.budget.fail("toolResultBytes");
     try {
@@ -109,8 +103,7 @@ export class MemoryDispatcher {
         for (const entry of entries) {
           const fact = memoryFact(entry);
           if (!fact || ids.has(fact.factId)) return fail("unavailable", "malformed_result");
-          if (envelopeBytes(fact) > remaining.memoryFactBytes)
-            this.budget.fail("memoryFactBytes");
+          if (envelopeBytes(fact) > remaining.memoryFactBytes) this.budget.fail("memoryFactBytes");
           const retired = this.retired.get(fact.factId);
           const prior = this.delivered.get(fact.factId);
           if (

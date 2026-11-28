@@ -135,11 +135,10 @@ describe("memory session dispatch", () => {
     expect(absent.toolOutcomes[0]?.reason).toBe("not_installed");
     const generate = vi.fn(async () => final());
     expect(
-      await runInstruction(
-        { ...host, mode: "assessment_locked" },
-        request,
-        { memory, model: { ...attribution, generate } },
-      ),
+      await runInstruction({ ...host, mode: "assessment_locked" }, request, {
+        memory,
+        model: { ...attribution, generate },
+      }),
     ).toMatchObject({ status: "completed", plan: { capabilities: [] } });
     expect(recallPort).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
@@ -155,7 +154,13 @@ describe("memory session dispatch", () => {
     const exhausted = await runInstruction(
       host,
       { ...request, limits: { memoryItems: 1 } },
-      { memory, model: model(() => tools(recall()), () => tools(recall("again"))) },
+      {
+        memory,
+        model: model(
+          () => tools(recall()),
+          () => tools(recall("again")),
+        ),
+      },
     );
     expect(exhausted).toMatchObject({ status: "limit_exhausted", reason: "memoryItems" });
     expect(recallPort).toHaveBeenCalledTimes(1);
@@ -185,10 +190,13 @@ describe("memory session dispatch", () => {
       };
       const result = await runInstruction(host, request, {
         memory,
-        model: model(() => tools(recall()), (input) => {
-          expect(input.context.toolResults[0]?.memory).toBeUndefined();
-          return final();
-        }),
+        model: model(
+          () => tools(recall()),
+          (input) => {
+            expect(input.context.toolResults[0]?.memory).toBeUndefined();
+            return final();
+          },
+        ),
       });
       expect(result.status).toBe("incomplete_context");
       expect(JSON.stringify(result)).not.toContain(fact.text);
@@ -201,9 +209,12 @@ describe("memory session dispatch", () => {
     const memory = { ...port, remember: vi.fn(port.remember) };
     const result = await runInstruction(host, request, {
       memory,
-      model: model(() => tools(remember), () => {
-        throw new Error("Private provider exception");
-      }),
+      model: model(
+        () => tools(remember),
+        () => {
+          throw new Error("Private provider exception");
+        },
+      ),
     });
     expect(result.status).toBe("unavailable");
     expect(result.toolOutcomes[0]?.mutation).toMatchObject({ kind: "applied" });
@@ -218,10 +229,13 @@ describe("memory session dispatch", () => {
     const memory = store.bind("session", "source");
     const result = await runInstruction(host, request, {
       memory,
-      model: model(() => tools(recall()), () => {
-        store.learnerEdit(fact.factId, "Corrected");
-        return tools(forget);
-      }),
+      model: model(
+        () => tools(recall()),
+        () => {
+          store.learnerEdit(fact.factId, "Corrected");
+          return tools(forget);
+        },
+      ),
     });
     expect(result.toolOutcomes[1]?.mutation).toEqual({ kind: "declined", reason: "conflict" });
     expect(store.active()[0]?.actor).toBe("learner");

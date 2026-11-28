@@ -64,8 +64,7 @@ export function scopedMemory() {
 
   function bind(sessionId: string, source: string): Required<MemoryPort> {
     const boundEpoch = epoch;
-    const authorized = (signal: AbortSignal) =>
-      consent && boundEpoch === epoch && !signal.aborted;
+    const authorized = (signal: AbortSignal) => consent && boundEpoch === epoch && !signal.aborted;
 
     function mutate(
       operation: "remember" | "forget",
@@ -86,8 +85,7 @@ export function scopedMemory() {
       if (operation === "remember" && suppressed.has(source)) return declined("suppressed");
       const digest = fingerprint({ operation, request });
       const prior = receipts.get(operationId);
-      if (prior)
-        return prior.fingerprint === digest ? { ...prior.response } : declined("conflict");
+      if (prior) return prior.fingerprint === digest ? { ...prior.response } : declined("conflict");
 
       let response: MemoryMutationResponse;
       if (operation === "remember" && "action" in request && request.action === "create") {
@@ -106,8 +104,7 @@ export function scopedMemory() {
         response = { kind: "applied", factId, revision: 1, operationId };
       } else if ("factId" in request) {
         const current = facts.get(request.factId);
-        if (!current || current.revision !== request.expectedRevision)
-          return declined("conflict");
+        if (!current || current.revision !== request.expectedRevision) return declined("conflict");
         if (current.actor !== "model") return declined("denied");
         const revision = current.revision + 1;
         if (!Number.isSafeInteger(revision)) return declined("conflict");
