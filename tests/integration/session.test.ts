@@ -200,24 +200,78 @@ describe("bounded session", () => {
 
   it("limits actual UTF-8 bytes, tool attempts, requests and reported token claims", async () => {
     const generate = vi.fn(async () => final());
-    expect(await runInstruction(host, { ...request, text: "é".repeat(100) }, { model: model(generate) }, { limits: { inputBytes: 100 } })).toMatchObject({ status: "limit_exhausted", reason: "inputBytes" });
+    expect(
+      await runInstruction(
+        host,
+        { ...request, text: "é".repeat(100) },
+        { model: model(generate) },
+        { limits: { inputBytes: 100 } },
+      ),
+    ).toMatchObject({ status: "limit_exhausted", reason: "inputBytes" });
     expect(generate).not.toHaveBeenCalled();
-    expect(await runInstruction(host, request, { model: rawModel(() => ({ ...final(), text: "é".repeat(200) })) }, { limits: { responseBytes: 100 } })).toMatchObject({ status: "limit_exhausted", reason: "responseBytes" });
-    const repeat = rawModel(() => ({ kind: "tools", attribution, requests: [{ callId: "1", operation: "lesson.read", arguments: {} }] }));
-    expect(await runInstruction(host, request, { model: repeat }, { limits: { toolAttempts: 1 } })).toMatchObject({ status: "limit_exhausted", reason: "toolAttempts", usage: { toolAttempts: 1 } });
-    expect(await runInstruction(host, { ...request, limits: { modelRequests: 99 } }, { model: repeat }, { limits: { modelRequests: 1 } })).toMatchObject({ status: "limit_exhausted", reason: "modelRequests", usage: { modelRequests: 1 } });
-    const reported = await runInstruction(host, request, { model: rawModel(() => ({ ...final(), usage: { inputTokens: 1000000, outputTokens: 2000000 } })) });
+    expect(
+      await runInstruction(
+        host,
+        request,
+        { model: rawModel(() => ({ ...final(), text: "é".repeat(200) })) },
+        { limits: { responseBytes: 100 } },
+      ),
+    ).toMatchObject({ status: "limit_exhausted", reason: "responseBytes" });
+    const repeat = rawModel(() => ({
+      kind: "tools",
+      attribution,
+      requests: [{ callId: "1", operation: "lesson.read", arguments: {} }],
+    }));
+    expect(
+      await runInstruction(host, request, { model: repeat }, { limits: { toolAttempts: 1 } }),
+    ).toMatchObject({
+      status: "limit_exhausted",
+      reason: "toolAttempts",
+      usage: { toolAttempts: 1 },
+    });
+    expect(
+      await runInstruction(
+        host,
+        { ...request, limits: { modelRequests: 99 } },
+        { model: repeat },
+        { limits: { modelRequests: 1 } },
+      ),
+    ).toMatchObject({
+      status: "limit_exhausted",
+      reason: "modelRequests",
+      usage: { modelRequests: 1 },
+    });
+    const reported = await runInstruction(host, request, {
+      model: rawModel(() => ({
+        ...final(),
+        usage: { inputTokens: 1000000, outputTokens: 2000000 },
+      })),
+    });
     expect(reported.status).toBe("completed");
-    expect(reported.usage.adapterReportedUsage).toEqual([{ inputTokens: 1000000, outputTokens: 2000000 }]);
+    expect(reported.usage.adapterReportedUsage).toEqual([
+      { inputTokens: 1000000, outputTokens: 2000000 },
+    ]);
   });
 
   it("retries explicit transient model and lesson responses within shared budgets", async () => {
     let attempts = 0;
-    const generate = vi.fn<ModelPort["generate"]>(async () => attempts++ === 0 ? { kind: "unavailable", attribution, reason: "transient" } : final());
+    const generate = vi.fn<ModelPort["generate"]>(async () =>
+      attempts++ === 0 ? { kind: "unavailable", attribution, reason: "transient" } : final(),
+    );
     let reads = 0;
-    const lesson = vi.fn<NonNullable<SessionPorts["lesson"]>>(async () => reads++ === 0 ? { kind: "unavailable", reason: "transient" } : excerpt);
-    const result = await runInstruction(host, request, { model: model(generate), lesson }, { requiredLesson: true });
-    expect(result).toMatchObject({ status: "completed", usage: { retries: 2, modelRequests: 2, toolAttempts: 2 } });
+    const lesson = vi.fn<NonNullable<SessionPorts["lesson"]>>(async () =>
+      reads++ === 0 ? { kind: "unavailable", reason: "transient" } : excerpt,
+    );
+    const result = await runInstruction(
+      host,
+      request,
+      { model: model(generate), lesson },
+      { requiredLesson: true },
+    );
+    expect(result).toMatchObject({
+      status: "completed",
+      usage: { retries: 2, modelRequests: 2, toolAttempts: 2 },
+    });
     expect(lesson).toHaveBeenCalledTimes(2);
     expect(generate).toHaveBeenCalledTimes(2);
   });
@@ -226,30 +280,53 @@ describe("bounded session", () => {
     const controller = new AbortController();
     let finish: (response: ModelResponse) => void = () => {};
     let entered: () => void = () => {};
-    const ready = new Promise<void>((resolve) => { entered = resolve; });
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     const lesson = vi.fn(async () => excerpt);
     const adapter = model(async (_input, signal) => {
       expect(signal.aborted).toBe(false);
       entered();
-      return new Promise<ModelResponse>((resolve) => { finish = resolve; });
+      return new Promise<ModelResponse>((resolve) => {
+        finish = resolve;
+      });
     });
-    const run = runInstruction(host, request, { model: adapter, lesson }, { signal: controller.signal });
+    const run = runInstruction(
+      host,
+      request,
+      { model: adapter, lesson },
+      { signal: controller.signal },
+    );
     await ready;
     controller.abort();
-    expect(await run).toMatchObject({ status: "cancelled", usage: { modelRequests: 1, toolAttempts: 0 } });
-    finish({ kind: "tools", attribution, requests: [{ callId: "late", operation: "lesson.read", arguments: {} }] });
+    expect(await run).toMatchObject({
+      status: "cancelled",
+      usage: { modelRequests: 1, toolAttempts: 0 },
+    });
+    finish({
+      kind: "tools",
+      attribution,
+      requests: [{ callId: "late", operation: "lesson.read", arguments: {} }],
+    });
     await Promise.resolve();
     expect(lesson).not.toHaveBeenCalled();
   });
 
   it("enforces deadline for a noncooperative lesson and forwards abort", async () => {
     let signal: AbortSignal | undefined;
-    const lesson = vi.fn<NonNullable<SessionPorts["lesson"]>>(async (_reference, _bytes, passed) => {
-      signal = passed;
-      return new Promise(() => {});
-    });
+    const lesson = vi.fn<NonNullable<SessionPorts["lesson"]>>(
+      async (_reference, _bytes, passed) => {
+        signal = passed;
+        return new Promise(() => {});
+      },
+    );
     const generate = vi.fn(async () => final());
-    const result = await runInstruction(host, request, { model: model(generate), lesson }, { requiredLesson: true, limits: { elapsedMs: 150 } });
+    const result = await runInstruction(
+      host,
+      request,
+      { model: model(generate), lesson },
+      { requiredLesson: true, limits: { elapsedMs: 150 } },
+    );
     expect(result.status).toBe("deadline_exceeded");
     expect(signal?.aborted).toBe(true);
     expect(generate).not.toHaveBeenCalled();
@@ -316,7 +393,10 @@ describe("bounded session", () => {
     const lesson = vi.fn(async () => excerpt);
     const adapters = { model: model(generate), lesson };
     for (const limits of [{ modelRequests: 0 }, { outputBytes: 0 }, { contextBytes: 1 }]) {
-      const result = await runInstruction(host, request, adapters, { limits, requiredLesson: true });
+      const result = await runInstruction(host, request, adapters, {
+        limits,
+        requiredLesson: true,
+      });
       expect(result.status).toBe("limit_exhausted");
     }
     expect(generate).not.toHaveBeenCalled();
@@ -337,5 +417,42 @@ describe("bounded session", () => {
     expect(restricted.status).toBe("denied");
     expect(generate).not.toHaveBeenCalled();
     expect(lesson).not.toHaveBeenCalled();
+  });
+  it("accounts for complete result envelopes and enforces aggregate output ceilings", async () => {
+    const text = "é".repeat(8192);
+    const lesson = vi.fn(async () => ({ ...excerpt, text, bytes: 16384 }));
+    const adapter = model(async (input) => {
+      expect(input.context.toolResults[0]?.lesson?.text).toBe(text);
+      return final();
+    });
+    const result = await runInstruction(
+      host,
+      request,
+      { model: adapter, lesson },
+      { requiredLesson: true },
+    );
+    expect(result.status).toBe("completed");
+    expect(result.usage.toolResultBytes).toBeGreaterThan(16384);
+    expect(result.usage.toolResultBytes).toBeLessThan(32768);
+
+    const generate = vi.fn<ModelPort["generate"]>(async () => ({
+      kind: "unavailable",
+      attribution,
+      reason: "transient",
+    }));
+    const responseBytes = new TextEncoder().encode(
+      JSON.stringify({ kind: "unavailable", attribution, reason: "transient" }),
+    ).length;
+    const exhausted = await runInstruction(
+      host,
+      request,
+      { model: model(generate) },
+      { limits: { outputBytes: responseBytes * 2 - 1 } },
+    );
+    expect(exhausted).toMatchObject({
+      status: "limit_exhausted",
+      reason: "outputBytes",
+      usage: { modelRequests: 2, modelOutputBytes: responseBytes },
+    });
   });
 });

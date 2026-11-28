@@ -19,6 +19,8 @@ export class Budget {
   private context = 0;
   private output = 0;
   private toolBytes = 0;
+  private toolResponseCredit = 0;
+  private input = 0;
   private reported: ReportedUsage[] = [];
 
   constructor(readonly limits: SessionLimits) {}
@@ -35,6 +37,7 @@ export class Budget {
   toolAttempt() {
     if (this.attempts >= this.limits.toolAttempts) this.fail("toolAttempts");
     this.attempts++;
+    this.toolResponseCredit = 0;
   }
 
   retry(): boolean {
@@ -78,16 +81,24 @@ export class Budget {
       "toolResultBytes",
     );
     this.toolBytes += result.bytes;
+    this.toolResponseCredit = result.bytes;
     return result.value;
   }
 
   toolContext(value: unknown) {
     const result = this.read(
       value,
-      this.limits.toolResultBytes - this.toolBytes,
+      this.limits.toolResultBytes - this.toolBytes + this.toolResponseCredit,
       "toolResultBytes",
     );
-    this.toolBytes += result.bytes;
+    // The adapter envelope and the normalized context describe the same result.
+    // Charge the larger envelope, not two copies; previous retry responses stay charged.
+    this.toolBytes += Math.max(0, result.bytes - this.toolResponseCredit);
+    this.toolResponseCredit = 0;
+  }
+
+  inputContext(bytes: number) {
+    this.input = bytes;
   }
 
   modelContext(value: unknown) {
@@ -106,6 +117,7 @@ export class Budget {
       toolAttempts: this.limits.toolAttempts - this.attempts,
       retries: this.limits.retries - this.retryCount,
       outputBytes: this.limits.outputBytes - this.output,
+      responseBytes: Math.min(this.limits.responseBytes, this.limits.outputBytes - this.output),
       toolResultBytes: this.limits.toolResultBytes - this.toolBytes,
       elapsedMs: Math.max(0, this.limits.elapsedMs - Math.ceil(elapsedMs)),
     };
@@ -117,6 +129,7 @@ export class Budget {
       toolAttempts: this.attempts,
       retries: this.retryCount,
       contextBytes: this.context,
+      inputBytes: this.input,
       modelOutputBytes: this.output,
       toolResultBytes: this.toolBytes,
       adapterReportedUsage: this.reported.map((entry) => ({ ...entry })),

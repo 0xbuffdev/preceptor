@@ -60,6 +60,7 @@ export interface ReportedUsage {
 }
 
 export interface SessionUsage {
+  readonly inputBytes: number;
   readonly modelRequests: number;
   readonly toolAttempts: number;
   readonly retries: number;

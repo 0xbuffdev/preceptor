@@ -111,10 +111,11 @@ export async function runInstruction(
     if (!policy || !config || !ports || !instruction) return invalid();
     budget = new Budget(effectiveLimits(config.limits ?? {}, instruction.limits ?? {}));
     try {
-      snapshot(
+      const input = snapshot(
         { text: instruction.text, history: instruction.history ?? [] },
         budget.limits.inputBytes,
       );
+      budget.inputContext(input.bytes);
     } catch (error) {
       if (error instanceof DataFault && error.kind === "limit") budget.fail("inputBytes");
       if (error instanceof DataFault && error.kind === "structure") budget.fail("structure");
@@ -162,6 +163,7 @@ export async function runInstruction(
     budget.modelContext(input());
     if (config.requiredLesson) {
       const result = await dispatcher.requiredLesson();
+      deadline.check();
       if (result.status === "denied")
         return { status: "denied", reason: "required_lesson_denied", ...evidence() };
       if (result.status !== "completed")
