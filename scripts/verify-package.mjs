@@ -78,52 +78,31 @@ const sourceEdges = {
     "./contracts/session",
     "./policy/plan",
     "./ports/session",
-    "./session/run"
+    "./session/run",
   ],
-  "contracts/policy.ts": [
-    "./vocabulary"
-  ],
+  "contracts/policy.ts": ["./vocabulary"],
   "contracts/vocabulary.ts": [],
-  "contracts/session.ts": [
-    "./policy"
-  ],
+  "contracts/session.ts": ["./policy"],
   "validation/data.ts": [],
-  "validation/policy.ts": [
-    "../contracts/policy",
-    "../contracts/vocabulary",
-    "./data"
-  ],
+  "validation/policy.ts": ["../contracts/policy", "../contracts/vocabulary", "./data"],
   "validation/session.ts": [
     "../contracts/policy",
     "../contracts/session",
     "../contracts/vocabulary",
     "../ports/session",
-    "./data"
+    "./data",
   ],
-  "policy/capabilities.ts": [
-    "../contracts/policy",
-    "../contracts/vocabulary"
-  ],
-  "strategy/select.ts": [
-    "../contracts/policy"
-  ],
+  "policy/capabilities.ts": ["../contracts/policy", "../contracts/vocabulary"],
+  "strategy/select.ts": ["../contracts/policy"],
   "policy/plan.ts": [
     "../contracts/policy",
     "../strategy/select",
     "../validation/policy",
-    "./capabilities"
+    "./capabilities",
   ],
-  "ports/session.ts": [
-    "../contracts/policy",
-    "../contracts/session"
-  ],
-  "session/budget.ts": [
-    "../contracts/session",
-    "../validation/data"
-  ],
-  "session/deadline.ts": [
-    "./budget"
-  ],
+  "ports/session.ts": ["../contracts/policy", "../contracts/session"],
+  "session/budget.ts": ["../contracts/session", "../validation/data"],
+  "session/deadline.ts": ["./budget"],
   "dispatch/tools.ts": [
     "../contracts/policy",
     "../contracts/session",
@@ -131,7 +110,7 @@ const sourceEdges = {
     "../ports/session",
     "../session/budget",
     "../session/deadline",
-    "../validation/data"
+    "../validation/data",
   ],
   "session/run.ts": [
     "../contracts/policy",
@@ -143,8 +122,8 @@ const sourceEdges = {
     "../validation/policy",
     "../validation/session",
     "./budget",
-    "./deadline"
-  ]
+    "./deadline",
+  ],
 };
 const ts = require("typescript");
 const src = path.join(root, "src");

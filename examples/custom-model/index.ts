@@ -23,5 +23,9 @@ const model: ModelPort = {
   }),
 };
 
-const result = await runInstruction(host, { assistance: "generate", text: "Help me study" }, { model });
+const result = await runInstruction(
+  host,
+  { assistance: "generate", text: "Help me study" },
+  { model },
+);
 console.log(result.status);

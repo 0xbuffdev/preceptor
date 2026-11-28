@@ -6,9 +6,16 @@ export class Deadline {
   private readonly onCancel = () => this.controller.abort();
   private readonly expires: number;
 
-  constructor(private readonly started: number, limit: number, private readonly external?: AbortSignal) {
+  constructor(
+    private readonly started: number,
+    limit: number,
+    private readonly external?: AbortSignal,
+  ) {
     this.expires = started + limit;
-    this.timer = setTimeout(() => this.controller.abort(), Math.max(0, this.expires - performance.now()));
+    this.timer = setTimeout(
+      () => this.controller.abort(),
+      Math.max(0, this.expires - performance.now()),
+    );
     external?.addEventListener("abort", this.onCancel, { once: true });
     if (external?.aborted) this.onCancel();
   }

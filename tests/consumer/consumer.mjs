@@ -50,17 +50,21 @@ await assert.rejects(import("@0xbuff/preceptor/dist/index.js"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
 
-const session = await preceptor.runInstruction(host, { assistance: "generate", text: "Explain" }, {
-  model: {
-    provider: "fixture",
-    model: "offline",
-    generate: async (input) => ({
-      kind: "final",
-      attribution: { provider: "fixture", model: "offline" },
-      text: input.context.learner.text,
-    }),
+const session = await preceptor.runInstruction(
+  host,
+  { assistance: "generate", text: "Explain" },
+  {
+    model: {
+      provider: "fixture",
+      model: "offline",
+      generate: async (input) => ({
+        kind: "final",
+        attribution: { provider: "fixture", model: "offline" },
+        text: input.context.learner.text,
+      }),
+    },
   },
-});
+);
 assert.equal(session.status, "completed");
 assert.equal(session.advisory, "Explain");
 assert.equal(session.usage.modelRequests, 1);

@@ -89,8 +89,5 @@ export interface SessionPorts {
     maxBytes: number,
     signal: AbortSignal,
   ) => Promise<LessonResponse>;
-  readonly practice?: (
-    request: PracticeRequest,
-    signal: AbortSignal,
-  ) => Promise<PracticeResponse>;
+  readonly practice?: (request: PracticeRequest, signal: AbortSignal) => Promise<PracticeResponse>;
 }

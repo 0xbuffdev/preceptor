@@ -2,10 +2,10 @@ import {
   type HostPolicy,
   type InstructionRequest,
   type ModelPort,
-  type SessionResult,
   POLICY_REVISION,
   planInstruction,
   runInstruction,
+  type SessionResult,
 } from "@0xbuff/preceptor";
 
 const host: HostPolicy = {
@@ -39,5 +39,9 @@ const adapter: ModelPort = {
     text: input.context.learner.text,
   }),
 };
-const session: SessionResult = await runInstruction(host, { assistance: "generate", text: "Recall" }, { model: adapter });
+const session: SessionResult = await runInstruction(
+  host,
+  { assistance: "generate", text: "Recall" },
+  { model: adapter },
+);
 if (session.status === "completed") console.log(session.advisory);

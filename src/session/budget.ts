@@ -1,4 +1,9 @@
-import type { ReportedUsage, SessionFailure, SessionLimits, SessionUsage } from "../contracts/session";
+import type {
+  ReportedUsage,
+  SessionFailure,
+  SessionLimits,
+  SessionUsage,
+} from "../contracts/session";
 import { DataFault, snapshot } from "../validation/data";
 
 export class RunFault extends Error {
@@ -38,7 +43,11 @@ export class Budget {
     return true;
   }
 
-  read(value: unknown, limit: number, reason: keyof SessionLimits): { value: unknown; bytes: number } {
+  read(
+    value: unknown,
+    limit: number,
+    reason: keyof SessionLimits,
+  ): { value: unknown; bytes: number } {
     try {
       return snapshot(value, limit);
     } catch (error) {
@@ -53,19 +62,31 @@ export class Budget {
   modelResponse(value: unknown): unknown {
     const remaining = this.limits.outputBytes - this.output;
     const limit = Math.min(this.limits.responseBytes, remaining);
-    const result = this.read(value, limit, remaining < this.limits.responseBytes ? "outputBytes" : "responseBytes");
+    const result = this.read(
+      value,
+      limit,
+      remaining < this.limits.responseBytes ? "outputBytes" : "responseBytes",
+    );
     this.output += result.bytes;
     return result.value;
   }
 
   toolResponse(value: unknown): unknown {
-    const result = this.read(value, this.limits.toolResultBytes - this.toolBytes, "toolResultBytes");
+    const result = this.read(
+      value,
+      this.limits.toolResultBytes - this.toolBytes,
+      "toolResultBytes",
+    );
     this.toolBytes += result.bytes;
     return result.value;
   }
 
   toolContext(value: unknown) {
-    const result = this.read(value, this.limits.toolResultBytes - this.toolBytes, "toolResultBytes");
+    const result = this.read(
+      value,
+      this.limits.toolResultBytes - this.toolBytes,
+      "toolResultBytes",
+    );
     this.toolBytes += result.bytes;
   }
 

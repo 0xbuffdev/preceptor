@@ -1,10 +1,10 @@
 import type { InstructionIntent } from "../contracts/policy";
 import {
   type HistoryMessage,
+  SESSION_LIMITS,
   type SessionLimits,
   type SessionOptions,
   type SessionRequest,
-  SESSION_LIMITS,
 } from "../contracts/session";
 import { INTENTS } from "../contracts/vocabulary";
 import type { ModelPort, SessionPorts } from "../ports/session";
@@ -54,7 +54,11 @@ export function sessionOptions(value: unknown): SessionOptions | undefined {
 
 export function sessionRequest(value: unknown): SessionRequest | undefined {
   const data = record(value, ["assistance", "intent", "text", "history", "limits"]);
-  if (!data || !oneOf(data.assistance, ["plan", "generate"] as const) || typeof data.text !== "string")
+  if (
+    !data ||
+    !oneOf(data.assistance, ["plan", "generate"] as const) ||
+    typeof data.text !== "string"
+  )
     return;
   let intent: InstructionIntent | undefined;
   if (Object.hasOwn(data, "intent")) {
@@ -89,8 +93,13 @@ export function sessionPorts(value: unknown): SessionPorts | undefined {
   let model: ModelPort | undefined;
   if (Object.hasOwn(data, "model")) {
     const adapter = record(data.model, ["provider", "model", "generate"]);
-    if (!adapter || !identifier(adapter.provider) || !identifier(adapter.model) ||
-        typeof adapter.generate !== "function") return;
+    if (
+      !adapter ||
+      !identifier(adapter.provider) ||
+      !identifier(adapter.model) ||
+      typeof adapter.generate !== "function"
+    )
+      return;
     model = {
       provider: adapter.provider,
       model: adapter.model,
@@ -101,7 +110,11 @@ export function sessionPorts(value: unknown): SessionPorts | undefined {
   if (Object.hasOwn(data, "practice") && typeof data.practice !== "function") return;
   return {
     ...(model ? { model } : {}),
-    ...(typeof data.lesson === "function" ? { lesson: data.lesson as NonNullable<SessionPorts["lesson"]> } : {}),
-    ...(typeof data.practice === "function" ? { practice: data.practice as NonNullable<SessionPorts["practice"]> } : {}),
+    ...(typeof data.lesson === "function"
+      ? { lesson: data.lesson as NonNullable<SessionPorts["lesson"]> }
+      : {}),
+    ...(typeof data.practice === "function"
+      ? { practice: data.practice as NonNullable<SessionPorts["practice"]> }
+      : {}),
   };
 }

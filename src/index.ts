@@ -15,6 +15,7 @@ export {
   type HistoryMessage,
   type ModelIdentity,
   type ReportedUsage,
+  SESSION_LIMITS,
   type SessionFailure,
   type SessionLimits,
   type SessionOptions,
@@ -22,7 +23,6 @@ export {
   type SessionRequest,
   type SessionResult,
   type SessionUsage,
-  SESSION_LIMITS,
   type ToolOutcome,
   type ToolReason,
 } from "./contracts/session";

@@ -6,12 +6,17 @@ import type {
   SessionRequest,
   SessionResult,
 } from "../contracts/session";
-import { descriptors, Dispatcher } from "../dispatch/tools";
+import { Dispatcher, descriptors } from "../dispatch/tools";
 import { planInstruction } from "../policy/plan";
 import type { ModelInput, SessionPorts } from "../ports/session";
 import { boundedArray, DataFault, oneOf, record, snapshot } from "../validation/data";
 import { validateHostPolicy } from "../validation/policy";
-import { effectiveLimits, sessionOptions, sessionPorts, sessionRequest } from "../validation/session";
+import {
+  effectiveLimits,
+  sessionOptions,
+  sessionPorts,
+  sessionRequest,
+} from "../validation/session";
 import { Budget, RunFault } from "./budget";
 import { Deadline } from "./deadline";
 
@@ -29,13 +34,23 @@ function modelReply(raw: unknown, identity: ModelIdentity, budget: Budget) {
     const usage = record(response.usage, ["inputTokens", "outputTokens"]);
     const inputTokens = usage?.inputTokens;
     const outputTokens = usage?.outputTokens;
-    if (typeof inputTokens !== "number" || !Number.isSafeInteger(inputTokens) || inputTokens < 0 ||
-        typeof outputTokens !== "number" || !Number.isSafeInteger(outputTokens) || outputTokens < 0)
+    if (
+      typeof inputTokens !== "number" ||
+      !Number.isSafeInteger(inputTokens) ||
+      inputTokens < 0 ||
+      typeof outputTokens !== "number" ||
+      !Number.isSafeInteger(outputTokens) ||
+      outputTokens < 0
+    )
       return malformed();
     budget.report({ inputTokens, outputTokens });
   }
-  if (response.kind === "final" && record(response, ["kind", "attribution", "usage", "text"]) &&
-      typeof response.text === "string" && response.text.trim()) {
+  if (
+    response.kind === "final" &&
+    record(response, ["kind", "attribution", "usage", "text"]) &&
+    typeof response.text === "string" &&
+    response.text.trim()
+  ) {
     return { kind: "final" as const, text: response.text };
   }
   if (response.kind === "tools" && record(response, ["kind", "attribution", "usage", "requests"])) {
@@ -43,8 +58,11 @@ function modelReply(raw: unknown, identity: ModelIdentity, budget: Budget) {
     if (!requests?.length) return malformed();
     return { kind: "tools" as const, requests };
   }
-  if (response.kind === "unavailable" && record(response, ["kind", "attribution", "usage", "reason"]) &&
-      oneOf(response.reason, ["transient", "unavailable"] as const)) {
+  if (
+    response.kind === "unavailable" &&
+    record(response, ["kind", "attribution", "usage", "reason"]) &&
+    oneOf(response.reason, ["transient", "unavailable"] as const)
+  ) {
     return { kind: "unavailable" as const, reason: response.reason };
   }
   return malformed();
@@ -92,15 +110,19 @@ export async function runInstruction(
     if (!policy || !config || !ports || !instruction) return invalid();
     budget = new Budget(effectiveLimits(config.limits ?? {}, instruction.limits ?? {}));
     try {
-      snapshot({ text: instruction.text, history: instruction.history ?? [] }, budget.limits.inputBytes);
+      snapshot(
+        { text: instruction.text, history: instruction.history ?? [] },
+        budget.limits.inputBytes,
+      );
     } catch (error) {
       if (error instanceof DataFault && error.kind === "limit") budget.fail("inputBytes");
       if (error instanceof DataFault && error.kind === "structure") budget.fail("structure");
       return invalid();
     }
-    const installed = policy.installed.filter((capability) =>
-      (capability === "lesson.read" && ports?.lesson !== undefined) ||
-      (capability === "practice.suggest" && ports?.practice !== undefined),
+    const installed = policy.installed.filter(
+      (capability) =>
+        (capability === "lesson.read" && ports?.lesson !== undefined) ||
+        (capability === "practice.suggest" && ports?.practice !== undefined),
     );
     policy = { ...policy, installed };
     const plan = planInstruction(policy, {
@@ -122,7 +144,9 @@ export async function runInstruction(
     dispatcher = new Dispatcher(policy, plan, ports, budget, deadline);
     const input = (): ModelInput => ({
       policy: {
-        policyRevision: plan.policyRevision, mode: plan.mode, strategy: plan.strategy,
+        policyRevision: plan.policyRevision,
+        mode: plan.mode,
+        strategy: plan.strategy,
         nextActions: plan.nextActions,
       },
       context: {
@@ -140,7 +164,12 @@ export async function runInstruction(
       if (result.status === "denied")
         return { status: "denied", reason: "required_lesson_denied", ...evidence() };
       if (result.status !== "completed")
-        return { status: "incomplete_context", reason: "required_lesson_unavailable", plan, ...evidence() };
+        return {
+          status: "incomplete_context",
+          reason: "required_lesson_unavailable",
+          plan,
+          ...evidence(),
+        };
     }
     for (;;) {
       deadline.check();
@@ -154,12 +183,22 @@ export async function runInstruction(
       deadline.check();
       if (reply.kind === "final") {
         if (dispatcher.incomplete)
-          return { status: "incomplete_context", reason: "tool_context_incomplete", plan, advisory: reply.text, ...evidence() };
+          return {
+            status: "incomplete_context",
+            reason: "tool_context_incomplete",
+            plan,
+            advisory: reply.text,
+            ...evidence(),
+          };
         return { status: "completed", plan, advisory: reply.text, ...evidence() };
       }
       if (reply.kind === "unavailable") {
-        if (reply.reason === "transient" && budget.remaining(deadline.elapsed()).modelRequests > 0 &&
-            budget.retry()) continue;
+        if (
+          reply.reason === "transient" &&
+          budget.remaining(deadline.elapsed()).modelRequests > 0 &&
+          budget.retry()
+        )
+          continue;
         return { status: "unavailable", reason: "model_unavailable", ...evidence() };
       }
       for (const call of reply.requests) {

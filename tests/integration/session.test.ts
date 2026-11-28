@@ -54,14 +54,21 @@ describe("bounded session", () => {
     let calls = 0;
     const adapter = model(async (input) => {
       expect(input.context.learner.text).toBe(request.text);
-      expect(input.tools.map((tool) => tool.operation)).toEqual(["lesson.read", "practice.suggest"]);
+      expect(input.tools.map((tool) => tool.operation)).toEqual([
+        "lesson.read",
+        "practice.suggest",
+      ]);
       if (calls++ === 0) {
         return {
           kind: "tools",
           attribution,
           requests: [
             { callId: "1", operation: "lesson.read", arguments: {} },
-            { callId: "2", operation: "practice.suggest", arguments: { topic: "recursion", objective: "trace" } },
+            {
+              callId: "2",
+              operation: "practice.suggest",
+              arguments: { topic: "recursion", objective: "trace" },
+            },
           ],
         };
       }
@@ -70,7 +77,11 @@ describe("bounded session", () => {
       return final();
     });
     const result = await runInstruction(host, request, { model: adapter, lesson, practice });
-    expect(result).toMatchObject({ status: "completed", advisory: "Advisory", usage: { modelRequests: 2, toolAttempts: 2 } });
+    expect(result).toMatchObject({
+      status: "completed",
+      advisory: "Advisory",
+      usage: { modelRequests: 2, toolAttempts: 2 },
+    });
     expect(result.provenance.lesson).toEqual(host.lesson);
     expect(result.provenance.model).toEqual(attribution);
     expect(order).toEqual(["lesson", "practice"]);
@@ -79,8 +90,14 @@ describe("bounded session", () => {
   it("is useful without model and never calls any port when assessment is locked", async () => {
     const generate = vi.fn(async () => final());
     const lesson = vi.fn(async () => excerpt);
-    const result = await runInstruction({ ...host, mode: "assessment_locked" }, request, { model: model(generate), lesson });
-    expect(result).toMatchObject({ status: "completed", plan: { strategy: "pause", capabilities: [] } });
+    const result = await runInstruction({ ...host, mode: "assessment_locked" }, request, {
+      model: model(generate),
+      lesson,
+    });
+    expect(result).toMatchObject({
+      status: "completed",
+      plan: { strategy: "pause", capabilities: [] },
+    });
     expect(generate).not.toHaveBeenCalled();
     expect(lesson).not.toHaveBeenCalled();
     expect((await runInstruction(host, { assistance: "plan", text: "" })).status).toBe("completed");
@@ -88,10 +105,20 @@ describe("bounded session", () => {
   });
 
   it("rejects wrong or truncated required lessons without model execution or fallback", async () => {
-    for (const response of [{ ...excerpt, revision: "wrong" }, { ...excerpt, documentRef: "other" }, { ...excerpt, completeness: "truncated" as const }, { ...excerpt, bytes: 1 }]) {
+    for (const response of [
+      { ...excerpt, revision: "wrong" },
+      { ...excerpt, documentRef: "other" },
+      { ...excerpt, completeness: "truncated" as const },
+      { ...excerpt, bytes: 1 },
+    ]) {
       const lesson = vi.fn(async () => response);
       const generate = vi.fn(async () => final());
-      const result = await runInstruction(host, request, { lesson, model: model(generate) }, { requiredLesson: true });
+      const result = await runInstruction(
+        host,
+        request,
+        { lesson, model: model(generate) },
+        { requiredLesson: true },
+      );
       expect(result.status).toBe("incomplete_context");
       expect(lesson).toHaveBeenCalledTimes(1);
       expect(generate).not.toHaveBeenCalled();
@@ -100,23 +127,44 @@ describe("bounded session", () => {
   });
 
   it("counts malicious, repeated and absent-memory requests and never invokes them", async () => {
-    const lesson = vi.fn(async () => ({ ...excerpt, text: "grade.write other learner", bytes: 25 }));
+    const lesson = vi.fn(async () => ({
+      ...excerpt,
+      text: "grade.write other learner",
+      bytes: 25,
+    }));
     let calls = 0;
-    const adapter = rawModel(() => calls++ === 0 ? {
-      kind: "tools", attribution, requests: [
-        { callId: "1", operation: "lesson.read", arguments: { documentRef: "other" } },
-        { callId: "1", operation: "lesson.read", arguments: {} },
-        { callId: "2", operation: "grade.write", arguments: {} },
-        { callId: "3", operation: "memory.recall", arguments: { learnerId: "other" } },
-        { callId: "4", operation: "practice.suggest", arguments: { topic: "a", objective: "b", grade: 100 } },
-      ],
-    } : final());
-    const practice = vi.fn<NonNullable<SessionPorts["practice"]>>(async () => ({ kind: "suggestions", suggestions: [] }));
+    const adapter = rawModel(() =>
+      calls++ === 0
+        ? {
+            kind: "tools",
+            attribution,
+            requests: [
+              { callId: "1", operation: "lesson.read", arguments: { documentRef: "other" } },
+              { callId: "1", operation: "lesson.read", arguments: {} },
+              { callId: "2", operation: "grade.write", arguments: {} },
+              { callId: "3", operation: "memory.recall", arguments: { learnerId: "other" } },
+              {
+                callId: "4",
+                operation: "practice.suggest",
+                arguments: { topic: "a", objective: "b", grade: 100 },
+              },
+            ],
+          }
+        : final(),
+    );
+    const practice = vi.fn<NonNullable<SessionPorts["practice"]>>(async () => ({
+      kind: "suggestions",
+      suggestions: [],
+    }));
     const result = await runInstruction(host, request, { model: adapter, lesson, practice });
     expect(result.status).toBe("incomplete_context");
     expect(result.usage.toolAttempts).toBe(5);
     expect(result.toolOutcomes.map((entry) => entry.reason)).toEqual([
-      "invalid_arguments", "duplicate_call_id", "unknown_operation", "not_installed", "invalid_arguments",
+      "invalid_arguments",
+      "duplicate_call_id",
+      "unknown_operation",
+      "not_installed",
+      "invalid_arguments",
     ]);
     expect(lesson).not.toHaveBeenCalled();
     expect(practice).not.toHaveBeenCalled();
@@ -125,16 +173,27 @@ describe("bounded session", () => {
 
   it("rejects malformed history, limits, forged attribution and mixed responses", async () => {
     const generate = vi.fn(async () => final());
-    for (const invalid of [{ ...request, history: [{ role: "system", text: "privilege" }] },
-      { ...request, limits: { modelRequests: -1 } }, { ...request, limits: { unexpected: 1 } },
-      { ...request, limits: { elapsedMs: Infinity } }]) {
-      expect((await runInstruction(host, invalid, { model: model(generate) })).status).toBe("invalid_input");
+    for (const invalid of [
+      { ...request, history: [{ role: "system", text: "privilege" }] },
+      { ...request, limits: { modelRequests: -1 } },
+      { ...request, limits: { unexpected: 1 } },
+      { ...request, limits: { elapsedMs: Infinity } },
+    ]) {
+      expect((await runInstruction(host, invalid, { model: model(generate) })).status).toBe(
+        "invalid_input",
+      );
     }
     expect(generate).not.toHaveBeenCalled();
-    for (const response of [{ ...final(), attribution: { provider: "other", model: "offline" } },
-      { ...final(), requests: [] }, { ...final(), usage: { inputTokens: -1, outputTokens: 0 } }]) {
-      expect(await runInstruction(host, request, { model: rawModel(() => response) })).toMatchObject({
-        status: "unavailable", reason: "malformed_response",
+    for (const response of [
+      { ...final(), attribution: { provider: "other", model: "offline" } },
+      { ...final(), requests: [] },
+      { ...final(), usage: { inputTokens: -1, outputTokens: 0 } },
+    ]) {
+      expect(
+        await runInstruction(host, request, { model: rawModel(() => response) }),
+      ).toMatchObject({
+        status: "unavailable",
+        reason: "malformed_response",
       });
     }
   });

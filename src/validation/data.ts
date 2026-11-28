@@ -1,4 +1,7 @@
-export function record(value: unknown, allowed: readonly string[]): Record<string, unknown> | undefined {
+export function record(
+  value: unknown,
+  allowed: readonly string[],
+): Record<string, unknown> | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return;
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) return;
