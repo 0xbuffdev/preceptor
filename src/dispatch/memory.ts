@@ -15,7 +15,7 @@ import type { MemoryPort } from "../ports/memory";
 import type { ToolContext } from "../ports/session";
 import { type Budget, RunFault } from "../session/budget";
 import type { Deadline } from "../session/deadline";
-import { boundedArray, byteLength, envelopeBytes, oneOf, record } from "../validation/data";
+import { boundedArray, envelopeBytes, oneOf, record } from "../validation/data";
 
 type MemoryOperation = "memory.recall" | "memory.remember" | "memory.forget";
 
@@ -137,7 +137,7 @@ export class MemoryDispatcher {
       if (operation === "memory.remember") {
         proposal = rememberRequest(args);
         if (!proposal) return fail("invalid_input", "invalid_arguments");
-        if (remaining.memoryFactBytes === 0 || byteLength(proposal.text) > remaining.memoryFactBytes)
+        if (remaining.memoryFactBytes === 0 || envelopeBytes(proposal) > remaining.memoryFactBytes)
           this.budget.fail("memoryFactBytes");
         if (proposal.action === "update") target = proposal;
       } else {
@@ -146,7 +146,11 @@ export class MemoryDispatcher {
       }
       if (target && !this.eligible(target)) return fail("denied", "memory_not_eligible");
 
-      const invocation = { sessionId: this.sessionId, attempt: this.budget.usage().toolAttempts };
+      const invocation = {
+        sessionId: this.sessionId,
+        attempt: this.budget.usage().toolAttempts,
+        maxFactBytes: remaining.memoryFactBytes,
+      };
       let raw: unknown;
       if (proposal) {
         const remember = this.port?.remember;

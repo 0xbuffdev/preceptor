@@ -68,6 +68,7 @@ export interface SessionUsage {
   readonly contextBytes: number;
   readonly modelOutputBytes: number;
   readonly toolResultBytes: number;
+  readonly memoryItems: number;
   readonly adapterReportedUsage: readonly ReportedUsage[];
 }
 

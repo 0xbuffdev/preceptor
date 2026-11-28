@@ -70,4 +70,5 @@ export type MemoryMutationResponse =
 export interface MemoryInvocation {
   readonly sessionId: string;
   readonly attempt: number;
+  readonly maxFactBytes: number;
 }

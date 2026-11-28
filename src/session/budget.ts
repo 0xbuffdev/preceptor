@@ -145,6 +145,7 @@ export class Budget {
       inputBytes: this.input,
       modelOutputBytes: this.output,
       toolResultBytes: this.toolBytes,
+      memoryItems: this.recalled,
       adapterReportedUsage: this.reported.map((entry) => ({ ...entry })),
     };
   }

@@ -17,8 +17,7 @@ const host: HostPolicy = {
 };
 
 // This synthetic read-only fixture represents an already authorized host scope.
-const fact: MemoryFact =
-{
+const fact: MemoryFact = {
   factId: "example-fact",
   kind: "preference",
   text: "Prefers small worked examples.",
@@ -28,7 +27,8 @@ const fact: MemoryFact =
 };
 const memory: MemoryPort = {
   recall: async (query) => {
-    const fits = query.limit > 0 &&
+    const fits =
+      query.limit > 0 &&
       new TextEncoder().encode(JSON.stringify(fact)).length <= query.maxFactBytes;
     return {
       kind: "facts",
