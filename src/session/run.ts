@@ -6,6 +6,7 @@ import type {
   SessionRequest,
   SessionResult,
 } from "../contracts/session";
+import type { SummaryContext } from "../contracts/summary";
 import { Dispatcher, descriptors } from "../dispatch/tools";
 import { planInstruction } from "../policy/plan";
 import type { ModelInput, SessionPorts } from "../ports/session";
@@ -19,6 +20,7 @@ import {
 } from "../validation/session";
 import { Budget, RunFault } from "./budget";
 import { Deadline } from "./deadline";
+import { readSummary } from "./summary";
 
 function malformed(): never {
   throw new RunFault({ status: "unavailable", reason: "malformed_response" });
@@ -88,11 +90,16 @@ export async function runInstruction(
   let budget = emptyBudget();
   let provenance: SessionProvenance = { policyRevision: POLICY_REVISION };
   let dispatcher: Dispatcher | undefined;
+  let summary: SummaryContext | undefined;
   let deadline: Deadline | undefined;
   function evidence() {
     return {
       usage: budget.usage(),
-      provenance: { ...provenance, ...(dispatcher?.source ? { lesson: dispatcher.source } : {}) },
+      provenance: {
+        ...provenance,
+        ...(dispatcher?.source ? { lesson: dispatcher.source } : {}),
+        ...(summary ? { summaryStatus: summary.status } : {}),
+      },
       toolOutcomes: dispatcher?.outcomes ?? [],
     };
   }
@@ -158,6 +165,7 @@ export async function runInstruction(
           learner: { role: "learner", text: instruction?.text ?? "" },
           history: instruction?.history ?? [],
           toolResults: dispatcher?.context ?? [],
+          ...(summary ? { committedSummary: summary } : {}),
         },
         tools: descriptors(plan),
         // The envelope describes the budget after the proposed invocation.
@@ -186,6 +194,11 @@ export async function runInstruction(
           ...evidence(),
         };
     }
+    if (config.summary) {
+      preflight();
+      summary = await readSummary(config.summary, ports.summary, budget, deadline);
+      preflight();
+    }
     for (;;) {
       const next = structuredClone(preflight());
       const raw = await deadline.invoke((signal) => {
@@ -202,6 +215,14 @@ export async function runInstruction(
           return {
             status: "incomplete_context",
             reason: "tool_context_incomplete",
+            plan,
+            advisory: reply.text,
+            ...evidence(),
+          };
+        if (summary && summary.status !== "available")
+          return {
+            status: "incomplete_context",
+            reason: "summary_context_incomplete",
             plan,
             advisory: reply.text,
             ...evidence(),

@@ -4,7 +4,9 @@ import * as preceptor from "@0xbuff/preceptor";
 assert.deepEqual(Object.keys(preceptor).sort(), [
   "POLICY_REVISION",
   "SESSION_LIMITS",
+  "SUMMARY_SCHEMA_VERSION",
   "planInstruction",
+  "projectCommittedSummary",
   "runInstruction",
 ]);
 const host = {

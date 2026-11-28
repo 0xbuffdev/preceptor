@@ -6,7 +6,9 @@ describe("public entry point", () => {
     expect(Object.keys(preceptor).sort()).toEqual([
       "POLICY_REVISION",
       "SESSION_LIMITS",
+      "SUMMARY_SCHEMA_VERSION",
       "planInstruction",
+      "projectCommittedSummary",
       "runInstruction",
     ]);
   });
