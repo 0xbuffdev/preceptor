@@ -1,7 +1,7 @@
 import type { SummaryContext, SummaryReadAuthorization } from "../contracts/summary";
 import type { SummaryReadPort } from "../ports/summary";
 import { record } from "../validation/data";
-import { sameLineage, SUMMARY_READ_BYTES, summaryProjection } from "../validation/summary";
+import { SUMMARY_READ_BYTES, sameLineage, summaryProjection } from "../validation/summary";
 import { type Budget, RunFault } from "./budget";
 import type { Deadline } from "./deadline";
 
@@ -26,7 +26,11 @@ export async function readSummary(
   }
   let data: unknown;
   try {
-    data = budget.read(raw, Math.min(SUMMARY_READ_BYTES, budget.limits.contextBytes), "contextBytes").value;
+    data = budget.read(
+      raw,
+      Math.min(SUMMARY_READ_BYTES, budget.limits.contextBytes),
+      "contextBytes",
+    ).value;
   } catch (error) {
     if (error instanceof RunFault && error.failure.reason === "malformed_response")
       return { status: "malformed" };

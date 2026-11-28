@@ -244,9 +244,9 @@ describe("host-only committed summary context", () => {
     for (const revision of [1, 2]) {
       const auth = {
         ...authorization,
-        decisionId: "decision-" + revision,
-        sourceRef: "source-" + revision,
-        sourcePolicyRevision: "policy-" + revision,
+        decisionId: `decision-${revision}`,
+        sourceRef: `source-${revision}`,
+        sourcePolicyRevision: `policy-${revision}`,
       };
       const projection = admitted(
         event({
