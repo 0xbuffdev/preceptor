@@ -6,7 +6,7 @@ The instructional policy works without a language model. Applications can connec
 
 ## Status
 
-Preceptor is in development. The model-free planner, bounded session engine and injected model, lesson and practice ports are implemented. Memory and assessment-summary integrations are planned. The package is not yet available on npm.
+Preceptor is in development. The model-free planner, bounded session engine and injected model, lesson, practice and narrative memory ports are implemented. Assessment-summary integration is planned. The package is not yet available on npm.
 
 ## Intended features
 
@@ -78,7 +78,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-The full check runs strict type checking, Biome, Vitest, the tsdown build and an independent offline ESM and TypeScript package check. The model-free planner is available in the local build. See [the policy guide](docs/policy.md) and [session integration guide](docs/sessions.md).
+The full check runs strict type checking, Biome, Vitest, the tsdown build and an independent offline ESM and TypeScript package check. The model-free planner is available in the local build. See [the policy guide](docs/policy.md) and [session integration guide](docs/sessions.md) and [memory integration guide](docs/memory.md).
 
 See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [source and release status](docs/source-rights.md).
 
