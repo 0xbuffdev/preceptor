@@ -161,9 +161,10 @@ describe("host-only committed summary context", () => {
   });
 
   it("enforces byte limits and discards late results after cancellation", async () => {
+    const projection = { ...admitted(), extra: "x".repeat(9000) };
     const oversized = vi.fn<SummaryReadPort>(async () => ({
       kind: "projection",
-      projection: { ...admitted(), extra: "x".repeat(9000) } as ReturnType<typeof admitted>,
+      projection,
     }));
     const generate = vi.fn(async () => final);
     const ports = { model: model(generate), summary: oversized };
