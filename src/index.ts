@@ -50,6 +50,7 @@ export {
   type SummaryReadAuthorization,
   type SummaryReadResponse,
   type SummaryReceipt,
+  type SummaryReference,
 } from "./contracts/summary";
 export { planInstruction } from "./policy/plan";
 export type { MemoryLifecyclePort, MemoryPort } from "./ports/memory";

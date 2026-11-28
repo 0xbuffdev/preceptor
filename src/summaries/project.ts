@@ -107,7 +107,9 @@ export function projectCommittedSummary(
       event.sourcePolicyRevision !== auth.sourcePolicyRevision
     )
       return { status: "denied" };
-    const next = snapshotOf(event);
+    // Admit only projections that can round-trip through the same validator.
+    const next = summaryProjection(snapshotOf(event));
+    if (!next) return { status: "invalid_input" };
     const receipt: SummaryReceipt = {
       scopeRef: event.scopeRef,
       decisionId: event.decisionId,

@@ -12,6 +12,7 @@ import {
   SUMMARY_SCHEMA_VERSION,
   type SummaryAuthorization,
   type SummaryReadPort,
+  type SummaryReference,
 } from "@0xbuff/preceptor";
 
 const host: HostPolicy = {
@@ -81,10 +82,12 @@ const projected = projectCommittedSummary(authorization, undefined, committed);
 if ("projection" in projected) {
   const projection = projected.projection;
   const summary: SummaryReadPort = async () => ({ kind: "projection", projection });
-  await runInstruction(
+  const session = await runInstruction(
     host,
     { assistance: "generate", text: "Explain" },
     { model: adapter, summary },
     { summary: { ...authorization, revision: 1 } },
   );
+  const reference: SummaryReference | undefined = session.provenance.summary;
+  console.log(reference?.revision);
 }

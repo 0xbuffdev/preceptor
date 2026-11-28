@@ -10,6 +10,12 @@ import {
 } from "../contracts/summary";
 import { byteLength, identifier, oneOf, record, snapshot } from "./data";
 
+// An active projection repeats five identifiers from the event and adds digests.
+// Reserve six JSON bytes per identifier byte (escaped controls), plus framing.
+const EVENT_BYTES = 8192;
+const PROJECTION_BYTES = EVENT_BYTES + 8192;
+export const SUMMARY_READ_BYTES = PROJECTION_BYTES + 64;
+
 const lineageKeys = ["scopeRef", "decisionId", "sourceRef", "courseRef", "outcomeRef"] as const;
 const authKeys = [...lineageKeys, "sourcePolicyRevision", "consent"] as const;
 const activeKeys = [
@@ -78,10 +84,6 @@ export function summaryReadAuthorization(value: unknown): SummaryReadAuthorizati
   if (auth) return { ...auth, revision: data.revision };
 }
 
-function bounded(value: unknown): unknown {
-  return snapshot(value, 8192).value;
-}
-
 function validFeedback(data: Record<string, unknown>): boolean {
   return (
     !Object.hasOwn(data, "feedback") ||
@@ -90,7 +92,7 @@ function validFeedback(data: Record<string, unknown>): boolean {
 }
 
 export function committedEvent(value: unknown): CommittedSummaryEvent | undefined {
-  const data = record(bounded(value), [
+  const data = record(snapshot(value, EVENT_BYTES).value, [
     ...lineageKeys,
     "schemaVersion",
     "committed",
@@ -161,7 +163,7 @@ function activeSummary(value: unknown): ActiveSummary | undefined {
 }
 
 export function summaryProjection(value: unknown): SummaryProjection | undefined {
-  const data = record(bounded(value), projectionKeys);
+  const data = record(snapshot(value, PROJECTION_BYTES).value, projectionKeys);
   if (!data) return;
   const refs = lineage(data);
   if (

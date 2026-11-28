@@ -93,12 +93,20 @@ export async function runInstruction(
   let summary: SummaryContext | undefined;
   let deadline: Deadline | undefined;
   function evidence() {
+    let summaryStatus: SessionProvenance["summaryStatus"];
+    if (summary?.status === "available") {
+      summaryStatus = provenance.summary ? "available" : "not_delivered";
+    } else if (summary) {
+      summaryStatus = summary.status;
+    } else if (config?.summary && policy && instruction) {
+      summaryStatus = policy.mode === "assessment_locked" ? "denied" : "not_delivered";
+    }
     return {
       usage: budget.usage(),
       provenance: {
         ...provenance,
         ...(dispatcher?.source ? { lesson: dispatcher.source } : {}),
-        ...(summary ? { summaryStatus: summary.status } : {}),
+        ...(summaryStatus ? { summaryStatus } : {}),
       },
       toolOutcomes: dispatcher?.outcomes ?? [],
     };
@@ -205,7 +213,21 @@ export async function runInstruction(
         // The deadline has checked cancellation immediately before this callback.
         budget.modelRequest();
         dispatcher?.noteModelInvocation(next.context.toolResults);
-        provenance = { policyRevision: POLICY_REVISION, model: identity };
+        const delivered = next.context.committedSummary;
+        provenance = {
+          policyRevision: POLICY_REVISION,
+          model: identity,
+          ...(delivered?.status === "available"
+            ? {
+                summary: {
+                  decisionId: delivered.summary.decisionId,
+                  sourceRef: delivered.summary.sourceRef,
+                  revision: delivered.summary.revision,
+                  sourcePolicyRevision: delivered.summary.sourcePolicyRevision,
+                },
+              }
+            : {}),
+        };
         return model.generate(next, signal);
       });
       const reply = modelReply(budget.modelResponse(raw), identity, budget);

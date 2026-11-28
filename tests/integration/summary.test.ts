@@ -4,6 +4,7 @@ import {
   type ModelPort,
   type ModelResponse,
   POLICY_REVISION,
+  projectCommittedSummary,
   runInstruction,
   type SummaryReadPort,
 } from "../../src/index";
@@ -31,7 +32,7 @@ describe("host-only committed summary context", () => {
     const projection = admitted();
     const read = vi.fn<SummaryReadPort>(async (auth, maxBytes) => {
       expect(auth).toEqual(options.summary);
-      expect(maxBytes).toBeLessThanOrEqual(8192);
+      expect(maxBytes).toBe(16_448);
       return { kind: "projection", projection };
     });
     const adapter = model(async (input) => {
@@ -47,7 +48,15 @@ describe("host-only committed summary context", () => {
     const result = await runInstruction(host, request, { model: adapter, summary: read }, options);
     expect(result).toMatchObject({
       status: "completed",
-      provenance: { summaryStatus: "available" },
+      provenance: {
+        summaryStatus: "available",
+        summary: {
+          decisionId: authorization.decisionId,
+          sourceRef: authorization.sourceRef,
+          revision: 1,
+          sourcePolicyRevision: authorization.sourcePolicyRevision,
+        },
+      },
       usage: { modelRequests: 1, toolAttempts: 0 },
     });
     expect(read).toHaveBeenCalledTimes(1);
@@ -67,7 +76,12 @@ describe("host-only committed summary context", () => {
       ports,
       options,
     );
-    expect(locked).toMatchObject({ status: "completed", plan: { capabilities: [] } });
+    expect(locked).toMatchObject({
+      status: "completed",
+      plan: { capabilities: [] },
+      provenance: { summaryStatus: "denied" },
+    });
+    expect(locked.provenance).not.toHaveProperty("summary");
     expect(generate).not.toHaveBeenCalled();
     expect(
       await runInstruction(host, { ...request, assistance: "plan" }, ports, options),
@@ -75,11 +89,14 @@ describe("host-only committed summary context", () => {
     expect(
       await runInstruction(host, { ...request, summary: options.summary }, ports, options),
     ).toMatchObject({ status: "invalid_input" });
-    expect(
-      await runInstruction(host, request, ports, {
-        summary: { ...options.summary, consent: false },
-      }),
-    ).toMatchObject({ status: "incomplete_context", provenance: { summaryStatus: "denied" } });
+    const denied = await runInstruction(host, request, ports, {
+      summary: { ...options.summary, consent: false },
+    });
+    expect(denied).toMatchObject({
+      status: "incomplete_context",
+      provenance: { summaryStatus: "denied" },
+    });
+    expect(denied.provenance).not.toHaveProperty("summary");
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -120,6 +137,7 @@ describe("host-only committed summary context", () => {
         reason: "summary_context_incomplete",
         provenance: { summaryStatus: status },
       });
+      expect(result.provenance).not.toHaveProperty("summary");
     }
   });
 
@@ -165,8 +183,132 @@ describe("host-only committed summary context", () => {
     });
   });
 
+  it("round-trips maximum escaped identifiers and feedback through admission, replay and read", async () => {
+    const escaped = (label: string) => label + "\\".repeat(256 - label.length);
+    const auth = {
+      scopeRef: escaped("scope"),
+      decisionId: escaped("decision"),
+      sourceRef: escaped("source"),
+      courseRef: escaped("course"),
+      outcomeRef: escaped("outcome"),
+      sourcePolicyRevision: escaped("policy"),
+      consent: true,
+    };
+    const input = event({
+      scopeRef: auth.scopeRef,
+      decisionId: auth.decisionId,
+      sourceRef: auth.sourceRef,
+      courseRef: auth.courseRef,
+      outcomeRef: auth.outcomeRef,
+      sourcePolicyRevision: auth.sourcePolicyRevision,
+      eventId: escaped("event"),
+      feedback: '"\\'.repeat(1024),
+    });
+    const size = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+    expect(size(input)).toBeLessThanOrEqual(8192);
+    const first = projectCommittedSummary(auth, undefined, input);
+    expect(first.status).toBe("applied");
+    if (!("projection" in first)) throw new Error("Fixture admission failed");
+    const projection = first.projection;
+    expect(size(projection)).toBeGreaterThan(8192);
+    expect(projectCommittedSummary(auth, projection, input, first.receipt)).toEqual({
+      status: "duplicate",
+      projection,
+    });
+    const response = { kind: "projection", projection } as const;
+    const read = vi.fn<SummaryReadPort>(async () => response);
+    const generate = vi.fn<ModelPort["generate"]>(async (modelInput) => {
+      expect(modelInput.context.committedSummary).toMatchObject({
+        status: "available",
+        summary: { feedback: input.feedback },
+      });
+      return final;
+    });
+    const ports = { summary: read, model: model(generate) };
+    const opts = { summary: { ...auth, revision: 1 } };
+    const result = await runInstruction(host, request, ports, opts);
+    expect(result.status).toBe("completed");
+    expect(size(response)).toBeLessThanOrEqual(read.mock.calls[0]?.[1] ?? 0);
+    expect(generate).toHaveBeenCalledTimes(1);
+    const narrow = await runInstruction(host, request, ports, {
+      ...opts,
+      limits: { contextBytes: size(response) - 1 },
+    });
+    expect(narrow).toMatchObject({ status: "limit_exhausted", reason: "contextBytes" });
+    expect(read.mock.calls[1]?.[1]).toBe(size(response) - 1);
+    expect(narrow.provenance).not.toHaveProperty("summary");
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("records the exact delivered reference even when generation fails", async () => {
+    for (const revision of [1, 2]) {
+      const auth = {
+        ...authorization,
+        decisionId: "decision-" + revision,
+        sourceRef: "source-" + revision,
+        sourcePolicyRevision: "policy-" + revision,
+      };
+      const projection = admitted(
+        event({
+          decisionId: auth.decisionId,
+          sourceRef: auth.sourceRef,
+          sourcePolicyRevision: auth.sourcePolicyRevision,
+          revision,
+          ...(revision > 1 ? { supersedesRevision: 1 } : {}),
+        }),
+        auth,
+      );
+      const read: SummaryReadPort = async () => ({ kind: "projection", projection });
+      const generate = model(async () => {
+        if (revision === 2) throw new Error("Provider failure");
+        return final;
+      });
+      const result = await runInstruction(
+        host,
+        request,
+        { summary: read, model: generate },
+        { summary: { ...auth, revision } },
+      );
+      expect(result.status).toBe(revision === 1 ? "completed" : "unavailable");
+      expect(result.provenance.summary).toEqual({
+        decisionId: auth.decisionId,
+        sourceRef: auth.sourceRef,
+        revision,
+        sourcePolicyRevision: auth.sourcePolicyRevision,
+      });
+      expect(result.provenance.summaryStatus).toBe("available");
+      expect(result.usage.modelRequests).toBe(1);
+    }
+  });
+
+  it("does not record delivery when an active read cannot fit the first model envelope", async () => {
+    const longRequest = { ...request, text: "x".repeat(2000) };
+    const baseline = await runInstruction(host, longRequest, { model: model() });
+    expect(baseline.status).toBe("completed");
+    const read = vi.fn<SummaryReadPort>(async () => ({
+      kind: "projection",
+      projection: admitted(),
+    }));
+    const generate = vi.fn(async () => final);
+    const result = await runInstruction(
+      host,
+      longRequest,
+      { summary: read, model: model(generate) },
+      { ...options, limits: { contextBytes: baseline.usage.contextBytes + 32 } },
+    );
+    expect(result).toMatchObject({
+      status: "limit_exhausted",
+      reason: "contextBytes",
+      provenance: { summaryStatus: "not_delivered" },
+      usage: { modelRequests: 0 },
+    });
+    expect(result.provenance).not.toHaveProperty("summary");
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
   it("enforces byte limits and discards late results after cancellation", async () => {
-    const projection = { ...admitted(), extra: "x".repeat(9000) };
+    const projection = { ...admitted(), extra: "x".repeat(17_000) };
     const oversized = vi.fn<SummaryReadPort>(async () => ({
       kind: "projection",
       projection,
@@ -191,6 +333,7 @@ describe("host-only committed summary context", () => {
       { ...options, signal: abort.signal },
     );
     expect(cancelled.status).toBe("cancelled");
+    expect(cancelled.provenance).not.toHaveProperty("summary");
     expect(generate).not.toHaveBeenCalled();
   });
 });

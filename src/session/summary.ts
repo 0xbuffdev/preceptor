@@ -1,7 +1,7 @@
 import type { SummaryContext, SummaryReadAuthorization } from "../contracts/summary";
 import type { SummaryReadPort } from "../ports/summary";
 import { record } from "../validation/data";
-import { sameLineage, summaryProjection } from "../validation/summary";
+import { sameLineage, SUMMARY_READ_BYTES, summaryProjection } from "../validation/summary";
 import { type Budget, RunFault } from "./budget";
 import type { Deadline } from "./deadline";
 
@@ -17,7 +17,7 @@ export async function readSummary(
   let raw: unknown;
   try {
     raw = await deadline.invoke((signal) =>
-      port({ ...authorization }, Math.min(8192, budget.limits.contextBytes), signal),
+      port({ ...authorization }, Math.min(SUMMARY_READ_BYTES, budget.limits.contextBytes), signal),
     );
   } catch (error) {
     if (error instanceof RunFault && error.failure.reason === "provider_failure")
@@ -26,7 +26,7 @@ export async function readSummary(
   }
   let data: unknown;
   try {
-    data = budget.read(raw, Math.min(8192, budget.limits.contextBytes), "contextBytes").value;
+    data = budget.read(raw, Math.min(SUMMARY_READ_BYTES, budget.limits.contextBytes), "contextBytes").value;
   } catch (error) {
     if (error instanceof RunFault && error.failure.reason === "malformed_response")
       return { status: "malformed" };
@@ -40,7 +40,12 @@ export async function readSummary(
   }
   const response = record(data, ["kind", "projection"]);
   if (response?.kind !== "projection") return { status: "malformed" };
-  const projection = summaryProjection(response.projection);
+  let projection: ReturnType<typeof summaryProjection>;
+  try {
+    projection = summaryProjection(response.projection);
+  } catch {
+    return { status: "malformed" };
+  }
   if (!projection) return { status: "malformed" };
   if (!sameLineage(authorization, projection)) return { status: "denied" };
   if (

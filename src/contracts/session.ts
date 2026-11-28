@@ -1,6 +1,6 @@
 import type { MemoryMutationResponse } from "./memory";
 import type { Capability, InstructionIntent, InstructionPlan, LessonReference } from "./policy";
-import type { SummaryContext, SummaryReadAuthorization } from "./summary";
+import type { SummaryContext, SummaryReadAuthorization, SummaryReference } from "./summary";
 
 export interface SessionLimits {
   readonly contextBytes: number;
@@ -103,7 +103,8 @@ export interface SessionProvenance {
   readonly policyRevision: InstructionPlan["policyRevision"];
   readonly model?: ModelIdentity;
   readonly lesson?: LessonReference;
-  readonly summaryStatus?: SummaryContext["status"];
+  readonly summaryStatus?: SummaryContext["status"] | "not_delivered";
+  readonly summary?: SummaryReference;
 }
 
 interface SessionEvidence {

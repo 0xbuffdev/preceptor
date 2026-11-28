@@ -40,6 +40,12 @@ export interface ActiveSummary {
   readonly feedback?: string;
 }
 
+/** Exact host-facing reference to the snapshot delivered to the model. */
+export type SummaryReference = Pick<
+  ActiveSummary,
+  "decisionId" | "sourceRef" | "revision" | "sourcePolicyRevision"
+>;
+
 /** Host-persisted marker, never model context. No historic feedback is stored here. */
 export interface SummaryReceipt {
   readonly scopeRef: string;
