@@ -12,6 +12,7 @@ type Receipt = {
   readonly fingerprint: string;
   readonly response: MemoryMutationResponse;
   readonly source: string;
+  readonly targetId?: string;
 };
 
 function declined(
@@ -38,6 +39,8 @@ export function scopedMemory() {
   const lineage = new Map<string, Set<string>>();
   const receipts = new Map<string, Receipt>();
   const suppressed = new Set<string>();
+  const usedFactIds = new Set<string>();
+  const suppressedOperations = new Set<string>();
   let epoch = 1;
   let consent = true;
   let nextFact = 1;
@@ -54,9 +57,12 @@ export function scopedMemory() {
     for (const [operation, receipt] of receipts) {
       if (
         sources.has(receipt.source) ||
+        receipt.targetId === factId ||
         (receipt.response.kind === "applied" && receipt.response.factId === factId)
-      )
+      ) {
         receipts.delete(operation);
+        suppressedOperations.add(operation);
+      }
     }
     facts.delete(factId);
     lineage.delete(factId);
@@ -82,14 +88,35 @@ export function scopedMemory() {
 
       // The host binding, not model-supplied callId, supplies durable identity.
       const operationId = JSON.stringify([boundEpoch, source, sessionId, invocation.attempt]);
+      if (suppressedOperations.has(operationId)) return declined("suppressed");
       if (operation === "remember" && suppressed.has(source)) return declined("suppressed");
       const digest = fingerprint({ operation, request });
       const prior = receipts.get(operationId);
       if (prior) return prior.fingerprint === digest ? { ...prior.response } : declined("conflict");
 
+      const targetId = "factId" in request ? request.factId : undefined;
+      if (targetId && usedFactIds.has(targetId) && !facts.has(targetId)) {
+        suppressedOperations.add(operationId);
+        return declined("suppressed");
+      }
+
+      const commit = (response: MemoryMutationResponse): MemoryMutationResponse => {
+        receipts.set(operationId, {
+          fingerprint: digest,
+          response,
+          source,
+          ...(targetId ? { targetId } : {}),
+        });
+        return { ...response };
+      };
+      const reject = (
+        reason: Extract<MemoryMutationResponse, { kind: "declined" }>["reason"],
+      ) => commit(declined(reason));
+
       let response: MemoryMutationResponse;
       if (operation === "remember" && "action" in request && request.action === "create") {
-        const factId = `fact-${nextFact++}`;
+        let factId = `fact-${nextFact++}`;
+        while (usedFactIds.has(factId)) factId = `fact-${nextFact++}`;
         const fact: MemoryFact = {
           factId,
           kind: request.kind,
@@ -98,16 +125,17 @@ export function scopedMemory() {
           revision: 1,
           sourceRef: source,
         };
-        if (bytes(fact) > invocation.maxFactBytes) return declined("denied");
+        if (bytes(fact) > invocation.maxFactBytes) return reject("denied");
+        usedFactIds.add(factId);
         facts.set(factId, fact);
         addLineage(factId, source);
         response = { kind: "applied", factId, revision: 1, operationId };
       } else if ("factId" in request) {
         const current = facts.get(request.factId);
-        if (!current || current.revision !== request.expectedRevision) return declined("conflict");
-        if (current.actor !== "model") return declined("denied");
+        if (!current || current.revision !== request.expectedRevision) return reject("conflict");
+        if (current.actor !== "model") return reject("denied");
         const revision = current.revision + 1;
-        if (!Number.isSafeInteger(revision)) return declined("conflict");
+        if (!Number.isSafeInteger(revision)) return reject("conflict");
         if (operation === "forget") {
           addLineage(current.factId, source);
           retract(current.factId);
@@ -119,18 +147,17 @@ export function scopedMemory() {
             revision,
             sourceRef: source,
           };
-          if (bytes(fact) > invocation.maxFactBytes) return declined("denied");
+          if (bytes(fact) > invocation.maxFactBytes) return reject("denied");
           facts.set(current.factId, fact);
           addLineage(current.factId, source);
         } else {
-          return declined("denied");
+          return reject("denied");
         }
         response = { kind: "applied", factId: current.factId, revision, operationId };
       } else {
-        return declined("denied");
+        return reject("denied");
       }
-      receipts.set(operationId, { fingerprint: digest, response, source });
-      return { ...response };
+      return commit(response);
     }
 
     return {
@@ -158,6 +185,8 @@ export function scopedMemory() {
   return {
     bind,
     seed(fact: MemoryFact) {
+      if (usedFactIds.has(fact.factId)) throw new Error("Fixture fact identity already used");
+      usedFactIds.add(fact.factId);
       facts.set(fact.factId, { ...fact });
       addLineage(fact.factId, fact.sourceRef);
     },

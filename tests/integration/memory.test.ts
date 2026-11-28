@@ -72,7 +72,11 @@ describe("memory session dispatch", () => {
       },
       (input) => {
         expect(JSON.stringify(input.context)).not.toContain(fact.text);
-        expect(input.context.toolResults[0]?.mutation).toMatchObject({ kind: "applied" });
+        expect(input.context.toolResults[0]).toMatchObject({
+          callId: "recall",
+          memory: { facts: [], completeness: "complete" },
+        });
+        expect(input.context.toolResults[1]?.mutation).toMatchObject({ kind: "applied" });
         return final();
       },
     );
@@ -85,6 +89,102 @@ describe("memory session dispatch", () => {
     ]);
     expect(store.active()).toEqual([]);
     expect(JSON.stringify(result)).not.toContain(fact.text);
+  });
+
+  it("preserves unrelated facts and recall provenance when forgetting one fact", async () => {
+    const store = scopedMemory();
+    const unrelated: MemoryFact = {
+      ...fact,
+      factId: "unrelated",
+      text: "Independent preference",
+      actor: "learner",
+    };
+    store.seed(fact);
+    store.seed(unrelated);
+    const memory = store.bind("session", "source-new");
+    const result = await runInstruction(
+      host,
+      { ...request, limits: { memoryItems: 2 } },
+      {
+        memory,
+        model: model(
+          () => tools(recall()),
+          (input) => {
+            expect(input.context.toolResults[0]?.memory?.facts).toEqual([fact, unrelated]);
+            return tools(forget);
+          },
+          (input) => {
+            expect(input.context.toolResults[0]).toMatchObject({
+            callId: "recall",
+            status: "completed",
+            memory: { facts: [unrelated], completeness: "complete" },
+          });
+            expect(input.context.toolResults[1]?.mutation).toMatchObject({ kind: "applied" });
+            expect(JSON.stringify(input.context)).not.toContain(fact.text);
+            expect(input.remaining.memoryItems).toBe(0);
+            return final();
+          },
+        ),
+      },
+    );
+    expect(result.status).toBe("completed");
+    expect(result.usage.memoryItems).toBe(2);
+    expect(store.active()).toEqual([unrelated]);
+  });
+
+  it("replaces superseded facts with the recalled learner revision without refunding usage", async () => {
+    const store = scopedMemory();
+    const unrelated: MemoryFact = { ...fact, factId: "other", text: "Other fact" };
+    store.seed(fact);
+    store.seed(unrelated);
+    const memory = store.bind("session", "source-new");
+    const corrected = { ...fact, revision: 2, actor: "learner", text: "Learner correction" };
+    const result = await runInstruction(host, request, {
+      memory,
+      model: model(
+        () => tools(recall()),
+        () => {
+          store.learnerEdit(fact.factId, corrected.text);
+          return tools({
+            ...recall("newer"),
+            arguments: { topic: corrected.text },
+          });
+        },
+        (input) => {
+          expect(input.context.toolResults[0]).toMatchObject({
+            callId: "recall",
+            memory: { facts: [unrelated], completeness: "complete" },
+          });
+          expect(input.context.toolResults[1]).toMatchObject({
+            callId: "newer",
+            memory: { facts: [corrected], completeness: "complete" },
+          });
+          expect(JSON.stringify(input.context)).not.toContain(fact.text);
+          return final();
+        },
+      ),
+    });
+    expect(result.status).toBe("completed");
+    expect(result.usage.memoryItems).toBe(3);
+  });
+
+  it("invalidates a previously delivered revision when a newer recall precedes a mutation in one batch", async () => {
+    const store = scopedMemory();
+    store.seed(fact);
+    const port = store.bind("session", "source-new");
+    const memory = { ...port, forget: vi.fn(port.forget) };
+    const result = await runInstruction(host, request, {
+      memory,
+      model: model(
+        () => tools(recall()),
+        () => {
+          store.learnerEdit(fact.factId, "Corrected");
+          return tools(recall("newer"), forget);
+        },
+      ),
+    });
+    expect(result.toolOutcomes[2]?.reason).toBe("memory_not_eligible");
+    expect(memory.forget).not.toHaveBeenCalled();
   });
 
   it("rejects same-batch guesses, forged authority and learner-owned targets without mutation", async () => {

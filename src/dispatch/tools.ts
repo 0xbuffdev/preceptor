@@ -66,12 +66,22 @@ export class Dispatcher {
     // Preserve a validated admission receipt even if assembling later context fails.
     if (mutation?.kind === "applied") {
       this.outcomes.push(outcome);
-      for (let index = this.context.length - 1; index >= 0; index--) {
-        if (this.context[index]?.memory?.facts.some((fact) => fact.factId === mutation.factId))
-          this.context.splice(index, 1);
-      }
     }
     this.budget.toolContext(result);
+    // Retain each recall's call identity and original completeness while
+    // projecting only still-current facts. Previously charged bytes stay charged.
+    for (const [index, previous] of this.context.entries()) {
+      if (!previous.memory) continue;
+      const facts = previous.memory.facts.filter(
+        (fact) =>
+          !(mutation?.kind === "applied" && mutation.factId === fact.factId) &&
+          !result.memory?.facts.some(
+            (next) => next.factId === fact.factId && next.revision > fact.revision,
+          ),
+      );
+      if (facts.length !== previous.memory.facts.length)
+        this.context[index] = { ...previous, memory: { ...previous.memory, facts } };
+    }
     if (mutation?.kind !== "applied") this.outcomes.push(outcome);
     this.context.push(result);
     if (status !== "completed") this.incomplete = true;

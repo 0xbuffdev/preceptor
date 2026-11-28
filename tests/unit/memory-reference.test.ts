@@ -43,6 +43,103 @@ describe("host memory reference contract", () => {
     });
   });
 
+  it("never allocates a seeded or previously retired fact identity", async () => {
+    const store = scopedMemory();
+    const learner = {
+      factId: "fact-1",
+      kind: "preference",
+      actor: "learner",
+      revision: 2,
+      sourceRef: "learner-source",
+      text: "Learner preference",
+    } as const;
+    store.seed(learner);
+    store.seed({ ...learner, factId: "fact-2", sourceRef: "deleted-source" });
+    store.learnerDelete("fact-2");
+    store.rebuild();
+    const port = store.bind("session", "source-a");
+    const result = await port.remember(create, invocation(), signal());
+    expect(result).toMatchObject({ kind: "applied", factId: "fact-3", revision: 1 });
+    expect(store.active()).toMatchObject([learner, { factId: "fact-3", actor: "model" }]);
+    expect(() => store.seed(learner)).toThrow();
+    expect(() => store.seed({ ...learner, factId: "fact-2" })).toThrow();
+  });
+
+  it("reserves declined operation identities even if later state would allow the request", async () => {
+    const store = scopedMemory();
+    const port = store.bind("session", "source-a");
+    const stale: MemoryProposal = {
+      action: "update",
+      factId: "later",
+      expectedRevision: 1,
+      kind: "observation",
+      text: "New text",
+    };
+    const first = await port.remember(stale, invocation(), signal());
+    expect(first).toEqual({ kind: "declined", reason: "conflict" });
+    store.seed({
+      factId: "later",
+      revision: 1,
+      actor: "model",
+      kind: "observation",
+      sourceRef: "source-b",
+      text: "Original text",
+    });
+    expect(await port.remember(stale, invocation(), signal())).toEqual(first);
+    expect(await port.remember(create, invocation(), signal())).toEqual(first);
+    expect(store.active()).toMatchObject([{ revision: 1, text: "Original text" }]);
+
+    const tooSmall = { ...invocation(2), maxFactBytes: 1 };
+    const denied = await port.remember(create, tooSmall, signal());
+    expect(denied).toEqual({ kind: "declined", reason: "denied" });
+    expect(await port.remember(create, invocation(2), signal())).toEqual(denied);
+    expect(await port.remember({ ...create, text: "Other" }, invocation(2), signal())).toEqual({
+      kind: "declined",
+      reason: "conflict",
+    });
+    expect(store.active()).toHaveLength(1);
+  });
+
+  it("suppresses declined receipt replay after target deletion and prioritizes revoked consent", async () => {
+    const store = scopedMemory();
+    const port = store.bind("session", "source-a");
+    store.seed({
+      factId: "target",
+      revision: 2,
+      actor: "learner",
+      kind: "observation",
+      sourceRef: "source-b",
+      text: "Learner text",
+    });
+    const stale: MemoryProposal = {
+      action: "update",
+      factId: "target",
+      expectedRevision: 1,
+      kind: "observation",
+      text: "Stale text",
+    };
+    expect(await port.remember(stale, invocation(), signal())).toEqual({
+      kind: "declined",
+      reason: "conflict",
+    });
+    store.learnerDelete("target");
+    store.rebuild();
+    expect(await port.remember(stale, invocation(), signal())).toEqual({
+      kind: "declined",
+      reason: "suppressed",
+    });
+    expect(await port.remember(create, invocation(), signal())).toEqual({
+      kind: "declined",
+      reason: "suppressed",
+    });
+    store.revoke();
+    expect(await port.remember(stale, invocation(), signal())).toEqual({
+      kind: "declined",
+      reason: "revoked",
+    });
+    expect(store.active()).toEqual([]);
+  });
+
   it("checks a delayed model revision against the current learner-edited revision", async () => {
     const store = scopedMemory();
     const port = store.bind("session", "source-a");

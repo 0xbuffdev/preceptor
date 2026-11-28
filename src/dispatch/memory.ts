@@ -17,6 +17,7 @@ type MemoryOperation = "memory.recall" | "memory.remember" | "memory.forget";
 
 export class MemoryDispatcher {
   private readonly delivered = new Map<string, Pick<MemoryFact, "actor" | "revision">>();
+  private readonly observed = new Map<string, Pick<MemoryFact, "actor" | "revision">>();
   private readonly retired = new Map<string, number>();
 
   constructor(
@@ -105,7 +106,7 @@ export class MemoryDispatcher {
           if (!fact || ids.has(fact.factId)) return fail("unavailable", "malformed_result");
           if (envelopeBytes(fact) > remaining.memoryFactBytes) this.budget.fail("memoryFactBytes");
           const retired = this.retired.get(fact.factId);
-          const prior = this.delivered.get(fact.factId);
+          const prior = this.observed.get(fact.factId);
           if (
             (retired !== undefined && fact.revision <= retired) ||
             (prior && fact.revision < prior.revision) ||
@@ -116,6 +117,15 @@ export class MemoryDispatcher {
           facts.push(fact);
         }
         this.budget.recallItems(facts.length);
+        for (const fact of facts) {
+          const prior = this.observed.get(fact.factId);
+          if (!prior || fact.revision > prior.revision) {
+            this.observed.set(fact.factId, { actor: fact.actor, revision: fact.revision });
+            // A newer recall in the same tool batch invalidates the older
+            // delivered revision before any subsequent mutation can use it.
+            this.delivered.delete(fact.factId);
+          }
+        }
         return {
           operation,
           callId,
@@ -169,7 +179,7 @@ export class MemoryDispatcher {
       if (
         (target &&
           (result.factId !== target.factId || result.revision <= target.expectedRevision)) ||
-        (!target && (result.revision !== 1 || this.delivered.has(result.factId))) ||
+        (!target && (result.revision !== 1 || this.observed.has(result.factId))) ||
         (!target && this.retired.has(result.factId))
       )
         return fail("unavailable", "malformed_result");
@@ -177,9 +187,11 @@ export class MemoryDispatcher {
         this.delivered.delete(target.factId);
         this.retired.set(
           target.factId,
-          operation === "memory.forget" ? Number.MAX_SAFE_INTEGER : target.expectedRevision,
+          operation === "memory.forget" ? Number.MAX_SAFE_INTEGER : result.revision - 1,
         );
       }
+      if (operation === "memory.remember")
+        this.observed.set(result.factId, { actor: "model", revision: result.revision });
       return { operation, callId, status: "completed", mutation: result };
     } catch (error) {
       if (error instanceof RunFault && error.failure.reason === "provider_failure")
