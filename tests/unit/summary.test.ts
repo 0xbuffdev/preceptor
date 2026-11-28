@@ -31,10 +31,7 @@ describe("committed host-result projection", () => {
       projection: { revision: 4, summary: { disposition: "not_credited" } },
     });
     expect(
-      host.ingest(
-        authorization,
-        event({ eventId: "event-2", revision: 2, supersedesRevision: 1 }),
-      ),
+      host.ingest(authorization, event({ eventId: "event-2", revision: 2, supersedesRevision: 1 })),
     ).toMatchObject({ status: "stale", projection: { revision: 4 } });
     const revocation = event({
       eventId: "event-5",
@@ -69,20 +66,14 @@ describe("committed host-result projection", () => {
     });
     expect(host.current(authorization)).not.toHaveProperty("summary");
     expect(
-      host.ingest(
-        authorization,
-        event({ eventId: "event-2", revision: 2, supersedesRevision: 1 }),
-      ),
+      host.ingest(authorization, event({ eventId: "event-2", revision: 2, supersedesRevision: 1 })),
     ).toMatchObject({ status: "applied", projection: { status: "active", revision: 2 } });
   });
 
   it("detects event ID reuse even after higher snapshots and across decisions", () => {
     const host = summaryHost();
     host.ingest(authorization, event());
-    host.ingest(
-      authorization,
-      event({ eventId: "event-2", revision: 2, supersedesRevision: 1 }),
-    );
+    host.ingest(authorization, event({ eventId: "event-2", revision: 2, supersedesRevision: 1 }));
     expect(host.ingest(authorization, event({ feedback: "Changed" }))).toMatchObject({
       status: "conflict",
       projection: { status: "conflict", revision: 2 },

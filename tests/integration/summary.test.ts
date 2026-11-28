@@ -55,7 +55,10 @@ describe("host-only committed summary context", () => {
   });
 
   it("never reads for locked or plan-only sessions, missing consent or invalid learner input", async () => {
-    const read = vi.fn<SummaryReadPort>(async () => ({ kind: "projection", projection: admitted() }));
+    const read = vi.fn<SummaryReadPort>(async () => ({
+      kind: "projection",
+      projection: admitted(),
+    }));
     const generate = vi.fn(async () => final);
     const ports = { model: model(generate), summary: read };
     const locked = await runInstruction(
@@ -100,8 +103,7 @@ describe("host-only committed summary context", () => {
       [{ kind: "unavailable", reason: "unavailable" }, 1, "unavailable"],
       [{ kind: "projection", projection: { ...projection, rawCases: ["secret"] } }, 1, "malformed"],
     ] as const) {
-      const read: SummaryReadPort = async () =>
-        response as Awaited<ReturnType<SummaryReadPort>>;
+      const read: SummaryReadPort = async () => response as Awaited<ReturnType<SummaryReadPort>>;
       const adapter = model(async (input) => {
         expect(input.context.committedSummary).toEqual({ status });
         expect(JSON.stringify(input)).not.toContain("Safe feedback");
@@ -122,7 +124,10 @@ describe("host-only committed summary context", () => {
   });
 
   it("rejects attempted model ingestion and retains the advisory-only boundary", async () => {
-    const read = vi.fn<SummaryReadPort>(async () => ({ kind: "projection", projection: admitted() }));
+    const read = vi.fn<SummaryReadPort>(async () => ({
+      kind: "projection",
+      projection: admitted(),
+    }));
     let turns = 0;
     const adapter = model(async () =>
       turns++ === 0

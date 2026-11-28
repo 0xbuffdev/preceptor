@@ -72,8 +72,7 @@ export function summaryHost() {
   }
   return {
     ingest,
-    current: (auth: SummaryAuthorization) =>
-      projections.get(key(auth.scopeRef, auth.decisionId)),
+    current: (auth: SummaryAuthorization) => projections.get(key(auth.scopeRef, auth.decisionId)),
     ledger,
   };
 }

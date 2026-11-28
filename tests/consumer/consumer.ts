@@ -8,8 +8,8 @@ import {
   planInstruction,
   projectCommittedSummary,
   runInstruction,
-  SUMMARY_SCHEMA_VERSION,
   type SessionResult,
+  SUMMARY_SCHEMA_VERSION,
   type SummaryAuthorization,
   type SummaryReadPort,
 } from "@0xbuff/preceptor";
