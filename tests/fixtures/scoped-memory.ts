@@ -109,9 +109,8 @@ export function scopedMemory() {
         });
         return { ...response };
       };
-      const reject = (
-        reason: Extract<MemoryMutationResponse, { kind: "declined" }>["reason"],
-      ) => commit(declined(reason));
+      const reject = (reason: Extract<MemoryMutationResponse, { kind: "declined" }>["reason"]) =>
+        commit(declined(reason));
 
       let response: MemoryMutationResponse;
       if (operation === "remember" && "action" in request && request.action === "create") {
