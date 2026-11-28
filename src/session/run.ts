@@ -139,28 +139,37 @@ export async function runInstruction(
     if (!model) return { status: "unavailable", reason: "model_unavailable", ...evidence() };
     deadline = new Deadline(started, budget.limits.elapsedMs, config.signal);
     deadline.check();
-    if (budget.limits.modelRequests === 0) budget.fail("modelRequests");
-    if (budget.limits.responseBytes === 0) budget.fail("responseBytes");
-    if (budget.limits.outputBytes === 0) budget.fail("outputBytes");
+    budget.checkModelRequest();
     const identity = { provider: model.provider, model: model.model };
     dispatcher = new Dispatcher(policy, plan, ports, budget, deadline);
-    const input = (): ModelInput => ({
-      policy: {
-        policyRevision: plan.policyRevision,
-        mode: plan.mode,
-        strategy: plan.strategy,
-        nextActions: plan.nextActions,
-      },
-      context: {
-        learner: { role: "learner", text: instruction?.text ?? "" },
-        history: instruction?.history ?? [],
-        toolResults: dispatcher?.context ?? [],
-      },
-      tools: descriptors(plan),
-      remaining: budget.remaining(deadline?.elapsed() ?? 0),
-    });
+    const input = (): ModelInput => {
+      const remaining = budget.remaining(deadline?.elapsed() ?? 0);
+      return {
+        policy: {
+          policyRevision: plan.policyRevision,
+          mode: plan.mode,
+          strategy: plan.strategy,
+          nextActions: plan.nextActions,
+        },
+        context: {
+          learner: { role: "learner", text: instruction?.text ?? "" },
+          history: instruction?.history ?? [],
+          toolResults: dispatcher?.context ?? [],
+        },
+        tools: descriptors(plan),
+        // The envelope describes the budget after the proposed invocation.
+        remaining: { ...remaining, modelRequests: remaining.modelRequests - 1 },
+      };
+    };
+    const preflight = (): ModelInput => {
+      deadline?.check();
+      budget.checkModelRequest();
+      const next = input();
+      budget.modelContext(next);
+      return next;
+    };
     // Reject an oversized initial envelope before fetching even required context.
-    budget.modelContext(input());
+    preflight();
     if (config.requiredLesson) {
       const result = await dispatcher.requiredLesson();
       deadline.check();
@@ -175,13 +184,13 @@ export async function runInstruction(
         };
     }
     for (;;) {
-      deadline.check();
-      if (budget.remaining(deadline.elapsed()).outputBytes === 0) budget.fail("outputBytes");
-      budget.modelRequest();
-      const next = input();
-      budget.modelContext(next);
-      provenance = { policyRevision: POLICY_REVISION, model: identity };
-      const raw = await deadline.invoke((signal) => model.generate(structuredClone(next), signal));
+      const next = structuredClone(preflight());
+      const raw = await deadline.invoke((signal) => {
+        // The deadline has checked cancellation immediately before this callback.
+        budget.modelRequest();
+        provenance = { policyRevision: POLICY_REVISION, model: identity };
+        return model.generate(next, signal);
+      });
       const reply = modelReply(budget.modelResponse(raw), identity, budget);
       deadline.check();
       if (reply.kind === "final") {
@@ -204,9 +213,13 @@ export async function runInstruction(
           continue;
         return { status: "unavailable", reason: "model_unavailable", ...evidence() };
       }
+      // Do not start protected tool work when a follow-up turn is impossible.
+      preflight();
       for (const call of reply.requests) {
         await dispatcher.dispatch(call);
-        deadline.check();
+        // Preserve the completed outcome, but stop before any further tool work
+        // if the assembled next model envelope no longer fits.
+        preflight();
       }
     }
   } catch (error) {

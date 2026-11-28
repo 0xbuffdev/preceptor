@@ -455,4 +455,126 @@ describe("bounded session", () => {
       usage: { modelRequests: 2, modelOutputBytes: responseBytes },
     });
   });
+  it("records only actual model calls when tool context prevents the next turn", async () => {
+    const text = "x".repeat(4096);
+    const lesson = vi.fn(async () => ({ ...excerpt, text, bytes: 4096 }));
+    const generate = vi.fn<ModelPort["generate"]>(async (input) => {
+      expect(input.remaining.modelRequests).toBe(1);
+      return {
+        kind: "tools",
+        attribution,
+        requests: [{ callId: "read", operation: "lesson.read", arguments: {} }],
+      };
+    });
+    const result = await runInstruction(
+      host,
+      request,
+      { model: model(generate), lesson },
+      { limits: { contextBytes: 2048, modelRequests: 2 } },
+    );
+    expect(result).toMatchObject({
+      status: "limit_exhausted",
+      reason: "contextBytes",
+      usage: { modelRequests: 1, toolAttempts: 1 },
+      toolOutcomes: [{ status: "completed", operation: "lesson.read" }],
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(result.usage.modelRequests).toBe(generate.mock.calls.length);
+    expect(lesson).toHaveBeenCalledTimes(1);
+    expect(result.provenance.lesson).toEqual(host.lesson);
+  });
+
+  it("does not count or attribute a model call cancelled before invocation", async () => {
+    const controller = new AbortController();
+    const generate = vi.fn(async () => final());
+    queueMicrotask(() => controller.abort());
+    const result = await runInstruction(
+      host,
+      request,
+      { model: model(generate) },
+      { signal: controller.signal },
+    );
+    expect(result).toMatchObject({ status: "cancelled", usage: { modelRequests: 0 } });
+    expect(generate).not.toHaveBeenCalled();
+    expect(result.provenance.model).toBeUndefined();
+  });
+
+  it("does not dispatch tools on the last model turn or exhausted output budget", async () => {
+    const reply: ModelResponse = {
+      kind: "tools",
+      attribution,
+      requests: [
+        { callId: "read", operation: "lesson.read", arguments: {} },
+        {
+          callId: "practice",
+          operation: "practice.suggest",
+          arguments: { topic: "recursion", objective: "trace" },
+        },
+      ],
+    };
+    const outputBytes = new TextEncoder().encode(JSON.stringify(reply)).length;
+    const generate = vi.fn<ModelPort["generate"]>(async () => reply);
+    const lesson = vi.fn(async () => excerpt);
+    const practice = vi.fn<NonNullable<SessionPorts["practice"]>>(async () => ({
+      kind: "suggestions",
+      suggestions: [],
+    }));
+    for (const [limits, reason] of [
+      [{ modelRequests: 1 }, "modelRequests"],
+      [{ outputBytes }, "outputBytes"],
+    ] as const) {
+      const result = await runInstruction(
+        host,
+        request,
+        { model: model(generate), lesson, practice },
+        { limits },
+      );
+      expect(result).toMatchObject({
+        status: "limit_exhausted",
+        reason,
+        usage: { modelRequests: 1, toolAttempts: 0 },
+        toolOutcomes: [],
+      });
+    }
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(lesson).not.toHaveBeenCalled();
+    expect(practice).not.toHaveBeenCalled();
+  });
+
+  it("stops the remainder of a tool batch when the first result exhausts context", async () => {
+    const text = "x".repeat(4096);
+    const lesson = vi.fn(async () => ({ ...excerpt, text, bytes: 4096 }));
+    const practice = vi.fn<NonNullable<SessionPorts["practice"]>>(async () => ({
+      kind: "suggestions",
+      suggestions: [],
+    }));
+    const generate = vi.fn<ModelPort["generate"]>(async () => ({
+      kind: "tools",
+      attribution,
+      requests: [
+        { callId: "read", operation: "lesson.read", arguments: {} },
+        {
+          callId: "practice",
+          operation: "practice.suggest",
+          arguments: { topic: "recursion", objective: "trace" },
+        },
+      ],
+    }));
+    const result = await runInstruction(
+      host,
+      request,
+      { model: model(generate), lesson, practice },
+      { limits: { contextBytes: 2048 } },
+    );
+    expect(result).toMatchObject({
+      status: "limit_exhausted",
+      reason: "contextBytes",
+      usage: { modelRequests: 1, toolAttempts: 1 },
+      toolOutcomes: [{ status: "completed", operation: "lesson.read" }],
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(lesson).toHaveBeenCalledTimes(1);
+    expect(practice).not.toHaveBeenCalled();
+    expect(result.provenance.lesson).toEqual(host.lesson);
+  });
 });

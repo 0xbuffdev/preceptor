@@ -29,8 +29,14 @@ export class Budget {
     throw new RunFault({ status: "limit_exhausted", reason });
   }
 
-  modelRequest() {
+  checkModelRequest() {
     if (this.requests >= this.limits.modelRequests) this.fail("modelRequests");
+    if (this.limits.responseBytes === 0) this.fail("responseBytes");
+    if (this.output >= this.limits.outputBytes) this.fail("outputBytes");
+  }
+
+  modelRequest() {
+    this.checkModelRequest();
     this.requests++;
   }
 
