@@ -21,8 +21,17 @@ archive_files() {
     dist/index.d.ts dist/index.js package.json
 }
 
+root="$(cd "$(dirname "$0")/.." && pwd)"
+version="$(jq -er '.version | strings' "$root/package.json")" || fail package-version
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail package-version
+archive="0xbuff-preceptor-$version.tgz"
+
 approval
 case "$1" in
+  filename)
+    [[ "$#" == 1 ]] || fail arguments
+    printf '%s\n' "$archive"
+    ;;
   approval)
     [[ "$#" == 1 ]] || fail arguments
     ;;
@@ -46,15 +55,15 @@ case "$1" in
     [[ "$3" =~ ^[1-9][0-9]*$ ]] || fail run-attempt
     [[ "$4" == "preceptor-candidate-ubuntu-latest-$GITHUB_SHA-$3" ]] || fail artifact-name
     cd "$2"
-    [[ -f 0xbuff-preceptor-0.0.1.tgz && ! -L 0xbuff-preceptor-0.0.1.tgz && -f evidence.json && ! -L evidence.json ]] || fail artifact-files
+    [[ -f "$archive" && ! -L "$archive" && -f evidence.json && ! -L evidence.json ]] || fail artifact-files
     [[ "$(find . -mindepth 1 -maxdepth 1 | wc -l)" -eq 2 ]] || fail artifact-files
-    [[ "$(sha256sum 0xbuff-preceptor-0.0.1.tgz | cut -d ' ' -f 1)" == "$APPROVED_DIGEST" ]] || fail archive-digest
-    integrity="sha512-$(openssl dgst -sha512 -binary 0xbuff-preceptor-0.0.1.tgz | openssl base64 -A)"
-    jq -e --arg digest "$APPROVED_DIGEST" --argjson size "$(wc -c < 0xbuff-preceptor-0.0.1.tgz)" \
-      --arg commit "$GITHUB_SHA" --arg integrity "$integrity" '
-      .name == "@0xbuff/preceptor" and .version == "0.0.1" and
+    [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$APPROVED_DIGEST" ]] || fail archive-digest
+    integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+    jq -e --arg digest "$APPROVED_DIGEST" --argjson size "$(wc -c < "$archive")" \
+      --arg commit "$GITHUB_SHA" --arg integrity "$integrity" --arg version "$version" --arg archive "$archive" '
+      .name == "@0xbuff/preceptor" and .version == $version and
       .commit == $commit and .platform == "linux" and
-      .filename == "0xbuff-preceptor-0.0.1.tgz" and .integrity == $integrity and
+      .filename == $archive and .integrity == $integrity and
       .sha256 == $digest and .bytes == $size and
       (.files | sort) == [
         "CHANGELOG.md", "COPYRIGHT.md", "LICENSE", "README.md",
@@ -62,21 +71,23 @@ case "$1" in
       ]
     ' evidence.json >/dev/null || fail archive-manifest
     expected="$(archive_files | sed 's|^|package/|')"
-    actual="$(tar -tzf 0xbuff-preceptor-0.0.1.tgz | LC_ALL=C sort)"
+    actual="$(tar -tzf "$archive" | LC_ALL=C sort)"
     [[ "$actual" == "$expected" ]] || fail archive-contents
     # Require regular files only; no symlink, hardlink or directory entries.
-    tar -tvzf 0xbuff-preceptor-0.0.1.tgz | awk 'substr($0,1,1) != "-" { bad=1 } END { exit bad }' || fail archive-types
-    tar -xOzf 0xbuff-preceptor-0.0.1.tgz package/package.json | jq -e '
-      .name == "@0xbuff/preceptor" and .version == "0.0.1" and
+    tar -tvzf "$archive" | awk 'substr($0,1,1) != "-" { bad=1 } END { exit bad }' || fail archive-types
+    tar -xOzf "$archive" package/package.json | jq -e --arg version "$version" '
+      .name == "@0xbuff/preceptor" and .version == $version and
       .private == false and .license == "Apache-2.0" and .type == "module" and
       .publishConfig.access == "public" and
       .publishConfig.registry == "https://registry.npmjs.org/" and
       ([.dependencies, .optionalDependencies, .peerDependencies,
         .bundledDependencies, .bundleDependencies] | all(. == null or length == 0))
     ' >/dev/null || fail package-metadata
-    notes="$(tar -xOzf 0xbuff-preceptor-0.0.1.tgz package/CHANGELOG.md)"
-    heading="$(grep -E '^## \[0\.0\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$' <<< "$notes")" || fail dated-notes
-    release_date="$(cut -d ' ' -f 4 <<< "$heading")"
+    notes="$(tar -xOzf "$archive" package/CHANGELOG.md)"
+    heading="$(awk -v version="$version" 'index($0, "## [" version "]") == 1' <<< "$notes")"
+    prefix="## [$version] - "
+    [[ "$heading" == "$prefix"* ]] || fail dated-notes
+    release_date="${heading#"$prefix"}"
     [[ "$release_date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || fail dated-notes
     [[ "$(date -u -d "$release_date" +%F)" == "$release_date" ]] || fail dated-notes
     printf '%s\n' "Release preflight passed"

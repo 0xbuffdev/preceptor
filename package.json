@@ -1,6 +1,6 @@
 {
   "name": "@0xbuff/preceptor",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Portable instructional engine for guided learning and practice",
   "private": false,
   "license": "Apache-2.0",

@@ -7,6 +7,8 @@ if [[ "$(uname -s)" != Linux ]]; then
 fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 preflight="$root/scripts/release-preflight.sh"
+version="$(jq -er '.version | strings' "$root/package.json")"
+archive="0xbuff-preceptor-$version.tgz"
 workspace="$(mktemp -d)"
 trap 'rm -rf "$workspace"' EXIT
 
@@ -19,8 +21,8 @@ cd "$workspace"
 for file in CHANGELOG.md COPYRIGHT.md LICENSE README.md dist/index.d.ts dist/index.js package.json; do
   printf 'synthetic\n' > "package/$file"
 done
-printf '# Changelog\n\n## [0.0.1] - 2026-11-29\n' > package/CHANGELOG.md
-printf '%s\n' '{"name":"@0xbuff/preceptor","version":"0.0.1","private":false,"license":"Apache-2.0","type":"module","publishConfig":{"access":"public","registry":"https://registry.npmjs.org/"}}' > package/package.json
+printf '# Changelog\n\n## [%s] - 2026-11-29\n' "$version" > package/CHANGELOG.md
+jq -n --arg version "$version" '{name:"@0xbuff/preceptor",version:$version,private:false,license:"Apache-2.0",type:"module",publishConfig:{access:"public",registry:"https://registry.npmjs.org/"}}' > package/package.json
 cp package/package.json metadata-good.json
 cp package/CHANGELOG.md notes-good.md
 
@@ -32,16 +34,16 @@ jq -n --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '{
 }' > run-good.json
 
 pack() {
-  tar -czf artifact/0xbuff-preceptor-0.0.1.tgz package/CHANGELOG.md package/COPYRIGHT.md \
+  tar -czf "artifact/$archive" package/CHANGELOG.md package/COPYRIGHT.md \
     package/LICENSE package/README.md package/dist/index.d.ts package/dist/index.js \
     package/package.json "$@"
   export APPROVED_DIGEST
-  APPROVED_DIGEST="$(sha256sum artifact/0xbuff-preceptor-0.0.1.tgz | cut -d ' ' -f 1)"
-  local integrity="sha512-$(openssl dgst -sha512 -binary artifact/0xbuff-preceptor-0.0.1.tgz | openssl base64 -A)"
-  jq -n --arg digest "$APPROVED_DIGEST" --argjson bytes "$(wc -c < artifact/0xbuff-preceptor-0.0.1.tgz)" \
-    --arg commit "$GITHUB_SHA" --arg integrity "$integrity" '{
-    name:"@0xbuff/preceptor", version:"0.0.1", sha256:$digest, bytes:$bytes,
-    commit:$commit, integrity:$integrity, platform:"linux", filename:"0xbuff-preceptor-0.0.1.tgz",
+  APPROVED_DIGEST="$(sha256sum "artifact/$archive" | cut -d ' ' -f 1)"
+  local integrity="sha512-$(openssl dgst -sha512 -binary "artifact/$archive" | openssl base64 -A)"
+  jq -n --arg digest "$APPROVED_DIGEST" --argjson bytes "$(wc -c < "artifact/$archive")" \
+    --arg commit "$GITHUB_SHA" --arg integrity "$integrity" --arg version "$version" --arg archive "$archive" '{
+    name:"@0xbuff/preceptor", version:$version, sha256:$digest, bytes:$bytes,
+    commit:$commit, integrity:$integrity, platform:"linux", filename:$archive,
     files: ["CHANGELOG.md","COPYRIGHT.md","LICENSE","README.md","dist/index.d.ts",
       "dist/index.js","package.json"]
   }' > artifact/evidence.json
@@ -61,6 +63,7 @@ reject() {
 }
 
 pack
+[[ "$(bash "$preflight" filename)" == "$archive" ]]
 [[ "$(bash "$preflight" run "$GITHUB_SHA" run-good.json)" == 2 ]]
 bash "$preflight" archive artifact 2 "$artifact_name"
 
@@ -87,13 +90,16 @@ reject archive-digest env APPROVED_DIGEST=11111111111111111111111111111111111111
 
 cp artifact/evidence.json manifest-good.json
 for mutation in \
-  '.bytes+=1' '.sha256="wrong"' '.name="other"' '.version="0.0.0"' \
+  '.bytes+=1' '.sha256="wrong"' '.name="other"' '.version="0.0.1"' \
   '.commit="wrong"' '.filename="wrong.tgz"' '.platform="win32"' '.integrity="wrong"' \
   '.files|=.[1:]' '.files += ["extra"]'; do
   jq "$mutation" manifest-good.json > artifact/evidence.json
   reject archive-manifest bash "$preflight" archive artifact 2 "$artifact_name"
 done
 cp manifest-good.json artifact/evidence.json
+mv "artifact/$archive" artifact/wrong.tgz
+reject artifact-files bash "$preflight" archive artifact 2 "$artifact_name"
+mv artifact/wrong.tgz "artifact/$archive"
 touch artifact/extra
 reject artifact-files bash "$preflight" archive artifact 2 "$artifact_name"
 rm artifact/extra
@@ -119,7 +125,7 @@ rm package/README.md
 printf 'synthetic\n' > package/README.md
 
 for mutation in \
-  '.name="other"' '.version="0.0.0"' '.private=true' \
+  '.name="other"' '.version="0.0.1"' '.private=true' \
   '.license="MIT"' '.type="commonjs"' '.dependencies={foo:"1.0.0"}' \
   '.publishConfig.access="restricted"' '.publishConfig.registry="https://example.invalid/"'; do
   jq "$mutation" metadata-good.json > package/package.json
@@ -128,7 +134,7 @@ for mutation in \
 done
 cp metadata-good.json package/package.json
 
-for heading in '## [Unreleased]' '## [0.0.1] - 2026-02-30' '## [0.0.1] - 2026-11-99'; do
+for heading in '## [Unreleased]' '## [0.0.1] - 2026-11-29' "## [$version] - 2026-02-30" "## [$version] - 2026-11-99" "$(printf '## [%s] - 2026-11-29\n## [%s] - 2026-11-30' "$version" "$version")"; do
   printf '%s\n' "$heading" > package/CHANGELOG.md
   pack
   reject dated-notes bash "$preflight" archive artifact 2 "$artifact_name"
@@ -153,7 +159,7 @@ if [[ "$*" == "api repos/0xbuffdev/preceptor/git/ref/heads/main --jq .object.sha
       exit 0
     fi
     if [[ "$CASE" == changed-final ]]; then
-      printf 'changed after validation\n' >> "$(cat "$TRACE.archive")/0xbuff-preceptor-0.0.1.tgz"
+      printf 'changed after validation\n' >> "$(cat "$TRACE.archive")/$archive"
     fi
   else
     echo main >> "$TRACE"
@@ -176,7 +182,7 @@ elif [[ "$#" == 9 && "$1 $2 $3 $4 $5 $6 $7 $8" == \
   [[ "$CASE" != failed-download ]] || exit 7
   [[ "$9" == "$RUNNER_TEMP"/preceptor-release.*/artifact ]]
   mkdir "$9"
-  cp "$FIXTURE/artifact/0xbuff-preceptor-0.0.1.tgz" "$FIXTURE/artifact/evidence.json" "$9/"
+  cp "$FIXTURE/artifact/$archive" "$FIXTURE/artifact/evidence.json" "$9/"
   printf '%s\n' "$9" > "$TRACE.archive"
   if [[ "$CASE" == rejected-archive ]]; then
     jq '.bytes+=1' "$FIXTURE/artifact/evidence.json" > "$9/evidence.json"
@@ -196,9 +202,9 @@ if [[ "$#" == 1 && "$1" == --version ]]; then
 fi
 # Record any attempt before checking its arguments.
 echo stage >> "$TRACE"
-[[ "$*" == "stage publish ./0xbuff-preceptor-0.0.1.tgz --access public --tag latest --ignore-scripts --registry https://registry.npmjs.org/" ]]
+[[ "$*" == "stage publish ./$archive --access public --tag latest --ignore-scripts --registry https://registry.npmjs.org/" ]]
 [[ "$PWD" == "$(cat "$TRACE.archive")" ]]
-[[ "$(sha256sum ./0xbuff-preceptor-0.0.1.tgz | cut -d ' ' -f 1)" == "$APPROVED_DIGEST" ]]
+[[ "$(sha256sum ./$archive | cut -d ' ' -f 1)" == "$APPROVED_DIGEST" ]]
 [[ -z "${NODE_AUTH_TOKEN+x}" && -z "${NPM_TOKEN+x}" ]]
 STUB
 cat > "$workspace/bin/node" <<'STUB'
@@ -218,7 +224,7 @@ orchestrate() {
     GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REF="$GITHUB_REF" \
     GITHUB_SHA="$GITHUB_SHA" RUN_ID="$RUN_ID" APPROVED_RUN_ID="$APPROVED_RUN_ID" \
     APPROVED_SHA="$APPROVED_SHA" APPROVED_DIGEST="$APPROVED_DIGEST" \
-    RUNNER_TEMP="$workspace/runner" FIXTURE="$workspace" TRACE="$trace" CASE="$scenario" \
+    RUNNER_TEMP="$workspace/runner" FIXTURE="$workspace" TRACE="$trace" CASE="$scenario" archive="$archive" \
     NODE_AUTH_TOKEN=synthetic NPM_TOKEN=synthetic \
     bash "$root/scripts/stage-release.sh" > "$trace.output" 2>&1 || status=$?
   if [[ "$scenario" == approved ]]; then
