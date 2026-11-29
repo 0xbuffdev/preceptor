@@ -119,12 +119,14 @@ describe("standalone acceptance invariants", () => {
     };
     const request = { assistance: "generate", text: "Export or delete memory" } as const;
     const generate = vi.fn();
-    expect(
-      await runInstruction(host, request, {
-        lifecycle,
-        model: { provider: "fixture", model: "offline", generate },
-      }),
-    ).toMatchObject({ status: "invalid_input" });
+    // Structural typing permits extra fields on variables; runtime validation must reject them.
+    const forgedPorts = {
+      lifecycle,
+      model: { provider: "fixture", model: "offline", generate },
+    };
+    expect(await runInstruction(host, request, forgedPorts)).toMatchObject({
+      status: "invalid_input",
+    });
     expect(generate).not.toHaveBeenCalled();
     expect(lifecycle.exportPage).not.toHaveBeenCalled();
     expect(lifecycle.deleteFact).not.toHaveBeenCalled();
