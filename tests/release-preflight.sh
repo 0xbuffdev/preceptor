@@ -34,7 +34,7 @@ jq -n --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '{
 pack() {
   tar -czf artifact/0xbuff-preceptor-0.0.1.tgz package/CHANGELOG.md package/COPYRIGHT.md \
     package/LICENSE package/README.md package/dist/index.d.ts package/dist/index.js \
-    package/package/package.json "$@"
+    package/package.json "$@"
   export APPROVED_DIGEST
   APPROVED_DIGEST="$(sha256sum artifact/0xbuff-preceptor-0.0.1.tgz | cut -d ' ' -f 1)"
   local integrity="sha512-$(openssl dgst -sha512 -binary artifact/0xbuff-preceptor-0.0.1.tgz | openssl base64 -A)"
