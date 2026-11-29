@@ -1,11 +1,42 @@
 # Committed host-result summaries
 
-Preceptor can explain a minimal summary of an already committed host decision. It cannot authenticate a grade, grade a submission, award credit or change the official record.
+Preceptor can use minimal feedback from an already committed host decision to personalize instruction. The official academic record stays with the host. The library cannot authenticate a grade, assess a submission or award credit.
 
-Use `projectCommittedSummary(authorization, previous, event, knownEvent)` from the authenticated host ingestion path. The host supplies an authorized scope, decision/source/course/outcome references, current source-policy revision and consent. Events use `SUMMARY_SCHEMA_VERSION`, committed status, a unique event ID, positive revision, disposition and optional safe feedback (at most 2048 UTF-8 bytes). Corrections and revocations are full snapshots with an explicit earlier superseded revision; revocations contain no feedback. JSON UTF-8 envelope limits are 8 KiB per incoming event, 16 KiB per stored projection and 16 KiB plus 64 bytes per framed read response. The projection allows for duplicated escaped identifiers and digests; admission validates the produced projection before returning it. Session reads also honor any narrower context limit.
+## Project a committed event
 
-The reducer is pure. Before invoking it, atomically load the current decision projection and the scope-wide receipt for the event ID (undefined only if genuinely unused). Persist returned projection and new receipt in the same host transaction. Never replace an existing receipt. Exact replay is a no-op; lower revisions cannot reinstate stale feedback. Conflicting same-revision content or conflicting event ID reuse withholds the decision. If `conflictingDecisionId` is returned, also withhold that other decision in the same transaction. Only a newer, independently authorized full snapshot referencing the withheld revision or later can reconcile a conflict. The host must not discard revision or event markers to bypass conflicts or revocations. Receipt digests use Node's built-in SHA-256 and contain no historic prose; they are not signatures, authentication, or erasure guarantees.
+Call `projectCommittedSummary(authorization, previous, event, knownEvent)` only in the authenticated host ingestion path.
 
-For a session, supply a `SummaryReadAuthorization` in host-only `options.summary` with the exact expected revision and source policy, and a scoped `SummaryReadPort` in `ports.summary`. The adapter reads only the current projection after authenticating the scope and consent. A session takes one bounded snapshot, not a live subscription; the host must cancel active sessions and invalidate caches on consent or authority changes. Planning and locked assessments do not invoke the adapter. A missing adapter, denied scope, revoked/conflicting/stale projection or unavailable summary yields explicitly incomplete advisory context when requested. Only an active matching summary reaches the model, without the scope key or receipt markers; its feedback is untrusted data. There is no model-callable ingestion or summary operation. Ordinary tutoring works without this integration. Terminal session provenance reports the exact delivered decision/source and snapshot/source-policy revisions in `summary`, without feedback, scope or receipt digests. This reference is recorded only when a model invocation receives an active summary, even if generation later fails. `summaryStatus` reports blocked or unavailable context, or `not_delivered` if a requested summary was not delivered.
+The authorization identifies the permitted scope, decision, source, course, outcome, source-policy revision and consent. Events use `SUMMARY_SCHEMA_VERSION`, a committed marker, unique event ID, positive revision and disposition. Optional safe feedback is limited to 2,048 UTF-8 bytes. Corrections and revocations are full snapshots with an explicit earlier superseded revision. A revocation carries no feedback.
 
-The host screens feedback for protected material, authenticates settled events, persists revision and idempotency markers, and enforces deletion, consent and real isolation. No raw technical findings, hidden rubrics, private test cases, official record writes or scheduling adapter are needed.
+The reducer checks the JSON envelope size (8 KiB per incoming event and 16 KiB per stored projection) and validates the produced projection before returning it. The stored projection accommodates escaped identifiers and digests. Read responses are bounded to 16 KiB plus 64 bytes and any narrower session context limit.
+
+See the [custom summary example](../examples/custom-summary/index.ts).
+
+## Apply the projection atomically
+
+Load the current decision projection and scope-wide receipt for the event ID in the same host transaction. Pass an undefined receipt only when the ID is genuinely unused. Persist returned projection and new receipt atomically; never replace an existing receipt.
+
+| Delivery | Behavior |
+| --- | --- |
+| Exact replay | No change |
+| Lower revision | Current projection retained |
+| Conflicting content at the same revision or reused event ID | Decision withheld |
+| Authorized newer full snapshot | Replaces or revokes the current projection |
+
+If the reducer returns `conflictingDecisionId`, withhold that other decision in the same transaction. Resolve a conflict only with a newer independently authorized full snapshot referencing the withheld revision or later. Preserve revision and event markers across corrections and revocations.
+
+Receipt digests use Node's built-in SHA-256 and hold no historic prose. They identify content; they do not authenticate events or prove erasure.
+
+## Deliver context to a session
+
+Provide the exact expected revision and source policy in host-only `options.summary` (`SummaryReadAuthorization`) and a scoped `ports.summary` (`SummaryReadPort`). Recheck authentication and consent when reading the current projection.
+
+A session reads one bounded snapshot. Cancel active sessions and invalidate caches when authority or consent changes. Planning and locked assessments never invoke the summary adapter. Ordinary instruction works without one.
+
+A requested missing, denied, stale, conflicting, revoked or unavailable projection produces explicitly incomplete context. Only an active matching summary reaches the model; scope keys and receipt markers are excluded. Feedback remains untrusted text. There is no model-callable summary ingestion or read operation.
+
+## Inspect provenance
+
+Session provenance reports `summaryStatus` and, when an active summary was delivered to a model invocation, the exact decision, source, snapshot revision and source-policy revision in `summary`. This reference is preserved even if generation subsequently fails. A requested but undelivered summary reports `not_delivered` when applicable. Provenance omits feedback and private receipt or scope data.
+
+The host screens feedback for protected material, authenticates settled events, and enforces isolation, consent and deletion. Raw technical findings, hidden rubrics, private test cases and official record writes do not belong in this integration.
