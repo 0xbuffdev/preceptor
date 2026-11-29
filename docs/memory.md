@@ -4,11 +4,11 @@ Add a `MemoryPort` to `SessionPorts.memory` to recall learner preferences, strug
 
 ## Operations
 
-| Operation | Model request |
-| --- | --- |
-| `memory.recall` | Optional topic and item limit |
+| Operation         | Model request                                                          |
+| ----------------- | ---------------------------------------------------------------------- |
+| `memory.recall`   | Optional topic and item limit                                          |
 | `memory.remember` | Kind and text, with an exact fact ID and expected revision for updates |
-| `memory.forget` | Fact ID and expected revision |
+| `memory.forget`   | Fact ID and expected revision                                          |
 
 A remember request without an update target creates a fact. It is not an upsert. Updates and forget requests target only model-owned revisions already delivered to the model during the current run. The model cannot choose the actor, source lineage, durable operation identity, scope or consent epoch.
 

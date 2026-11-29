@@ -28,13 +28,13 @@ A completed plan contains the policy version, mode, strategy, selection reason, 
 
 ## Modes and strategies
 
-| Host mode | Default | Other supported strategies |
-| --- | --- | --- |
-| `guided_learning` | `explain` | `question`, `hint`, `practice`, `reflect` |
-| `ungraded_practice` | `practice` | `question`, `hint`, `reflect` |
-| `retrieval_coaching` | `retrieve` | `question`, `reflect`, `practice` |
-| `defense_preparation` | `question` | `reflect`, `hint` |
-| `assessment_locked` | `pause` | None |
+| Host mode             | Default    | Other supported strategies                |
+| --------------------- | ---------- | ----------------------------------------- |
+| `guided_learning`     | `explain`  | `question`, `hint`, `practice`, `reflect` |
+| `ungraded_practice`   | `practice` | `question`, `hint`, `reflect`             |
+| `retrieval_coaching`  | `retrieve` | `question`, `reflect`, `practice`         |
+| `defense_preparation` | `question` | `reflect`, `hint`                         |
+| `assessment_locked`   | `pause`    | None                                      |
 
 Unsupported intents fall back to the mode default. A locked assessment always returns fixed public process guidance and an empty capability set. Optional non-credit difficulty (`low`, `medium`, `high`) and progress (`starting`, `practicing`, `reviewing`) signals can affect fixed prompts, never permissions.
 

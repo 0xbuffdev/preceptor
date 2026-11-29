@@ -16,12 +16,12 @@ See the [custom summary example](../examples/custom-summary/index.ts).
 
 Load the current decision projection and scope-wide receipt for the event ID in the same host transaction. Pass an undefined receipt only when the ID is genuinely unused. Persist returned projection and new receipt atomically; never replace an existing receipt.
 
-| Delivery | Behavior |
-| --- | --- |
-| Exact replay | No change |
-| Lower revision | Current projection retained |
-| Conflicting content at the same revision or reused event ID | Decision withheld |
-| Authorized newer full snapshot | Replaces or revokes the current projection |
+| Delivery                                                    | Behavior                                   |
+| ----------------------------------------------------------- | ------------------------------------------ |
+| Exact replay                                                | No change                                  |
+| Lower revision                                              | Current projection retained                |
+| Conflicting content at the same revision or reused event ID | Decision withheld                          |
+| Authorized newer full snapshot                              | Replaces or revokes the current projection |
 
 If the reducer returns `conflictingDecisionId`, withhold that other decision in the same transaction. Resolve a conflict only with a newer independently authorized full snapshot referencing the withheld revision or later. Preserve revision and event markers across corrections and revocations.
 

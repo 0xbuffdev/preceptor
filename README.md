@@ -21,11 +21,7 @@ Until then, build and test from source using the development commands below. Pin
 Request a question-led teaching strategy without connecting a model or any tools.
 
 ```ts
-import {
-  type HostPolicy,
-  planInstruction,
-  POLICY_REVISION,
-} from "@0xbuff/preceptor";
+import { type HostPolicy, planInstruction, POLICY_REVISION } from "@0xbuff/preceptor";
 
 const host: HostPolicy = {
   policyRevision: POLICY_REVISION,
@@ -84,14 +80,14 @@ Narrative memory and academic-result summaries are separate. The host owns stora
 
 ## Documentation
 
-| Guide | Contents |
-| --- | --- |
-| [Policy](https://github.com/0xbuffdev/preceptor/blob/main/docs/policy.md) | Modes, strategies, capability checks and fixed prompts |
-| [Sessions](https://github.com/0xbuffdev/preceptor/blob/main/docs/sessions.md) | Model and tool ports, limits, failures and cancellation |
-| [Memory](https://github.com/0xbuffdev/preceptor/blob/main/docs/memory.md) | Scoped facts, proposals, revision checks and deletion |
+| Guide                                                                                     | Contents                                                |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [Policy](https://github.com/0xbuffdev/preceptor/blob/main/docs/policy.md)                 | Modes, strategies, capability checks and fixed prompts  |
+| [Sessions](https://github.com/0xbuffdev/preceptor/blob/main/docs/sessions.md)             | Model and tool ports, limits, failures and cancellation |
+| [Memory](https://github.com/0xbuffdev/preceptor/blob/main/docs/memory.md)                 | Scoped facts, proposals, revision checks and deletion   |
 | [Committed summaries](https://github.com/0xbuffdev/preceptor/blob/main/docs/summaries.md) | Host-only projection, read authorization and provenance |
-| [Architecture](https://github.com/0xbuffdev/preceptor/blob/main/docs/architecture.md) | Module boundaries and host responsibilities |
-| [Examples](https://github.com/0xbuffdev/preceptor/tree/main/examples) | Offline planning, model, memory and summary integration |
+| [Architecture](https://github.com/0xbuffdev/preceptor/blob/main/docs/architecture.md)     | Module boundaries and host responsibilities             |
+| [Examples](https://github.com/0xbuffdev/preceptor/tree/main/examples)                     | Offline planning, model, memory and summary integration |
 
 The current policy is `preceptor-policy-v1`; committed summaries use `preceptor-summary-v1`. Only the package root is exported. The library does not include a model provider, storage backend or review scheduler.
 

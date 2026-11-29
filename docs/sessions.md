@@ -8,11 +8,11 @@ The `ModelPort` declares its provider and model identity and implements `generat
 
 Return one of the following response variants with matching attribution:
 
-| Kind | Contents |
-| --- | --- |
-| `final` | Nonempty advisory text |
-| `tools` | A bounded list of typed operation requests |
-| `unavailable` | `transient` or `unavailable` reason |
+| Kind          | Contents                                   |
+| ------------- | ------------------------------------------ |
+| `final`       | Nonempty advisory text                     |
+| `tools`       | A bounded list of typed operation requests |
+| `unavailable` | `transient` or `unavailable` reason        |
 
 Each response can include adapter-reported input/output token counts. These counts are informational, not independently enforced token limits. See the [custom model example](../examples/custom-model/index.ts).
 
@@ -28,20 +28,20 @@ Add a scoped [memory port](memory.md) only when required. Committed academic sum
 
 Both the host and request may narrow the nonnegative integer limits. The effective value is the smallest of the request, host and frozen library ceiling. Import `SESSION_LIMITS` for the versioned defaults.
 
-| Limit | Default |
-| --- | ---: |
-| `inputBytes` | 16,384 |
-| `contextBytes` | 65,536 |
-| `lessonBytes` | 16,384 |
-| `toolResultBytes` | 32,768 |
-| `responseBytes` | 16,384 |
-| `outputBytes` | 65,536 |
-| `memoryItems` | 32 |
-| `memoryFactBytes` | 2,048 |
-| `modelRequests` | 8 |
-| `toolAttempts` | 16 |
-| `retries` | 2 |
-| `elapsedMs` | 60,000 |
+| Limit             | Default |
+| ----------------- | ------: |
+| `inputBytes`      |  16,384 |
+| `contextBytes`    |  65,536 |
+| `lessonBytes`     |  16,384 |
+| `toolResultBytes` |  32,768 |
+| `responseBytes`   |  16,384 |
+| `outputBytes`     |  65,536 |
+| `memoryItems`     |      32 |
+| `memoryFactBytes` |   2,048 |
+| `modelRequests`   |       8 |
+| `toolAttempts`    |      16 |
+| `retries`         |       2 |
+| `elapsedMs`       |  60,000 |
 
 Input text/history, each model context, each model response and cumulative model output are measured as UTF-8 JSON envelopes. Tool result accounting charges the larger of the adapter response and normalized result envelope, including retry responses. Usage reports input bytes, peak model context, cumulative output and tool-result bytes, request and attempt counts, retries and memory items.
 
@@ -57,16 +57,16 @@ An abort signal and one monotonic deadline bound local waiting, even for noncoop
 
 ## Handle the result
 
-| Status | Meaning |
-| --- | --- |
-| `completed` | Plan or advisory result completed |
+| Status               | Meaning                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `completed`          | Plan or advisory result completed                                                     |
 | `incomplete_context` | A requested context source was unavailable, denied, truncated or otherwise incomplete |
-| `unavailable` | Generation unavailable or provider/model response failed |
-| `denied` | Required lesson access was denied |
-| `invalid_input` | Invalid session input |
-| `limit_exhausted` | A named resource or structure limit was exceeded |
-| `cancelled` | Host cancellation |
-| `deadline_exceeded` | Local deadline expired |
+| `unavailable`        | Generation unavailable or provider/model response failed                              |
+| `denied`             | Required lesson access was denied                                                     |
+| `invalid_input`      | Invalid session input                                                                 |
+| `limit_exhausted`    | A named resource or structure limit was exceeded                                      |
+| `cancelled`          | Host cancellation                                                                     |
+| `deadline_exceeded`  | Local deadline expired                                                                |
 
 A required unavailable or truncated lesson stops generation. Optional tool failures or truncation yield incomplete context even if the model returns text. Inspect status, reason, tool outcomes, usage and provenance together. Completed outcomes remain visible if a later limit stops the run.
 

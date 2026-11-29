@@ -2,10 +2,10 @@
 
 Preceptor exposes three operations from the package root:
 
-| Operation | Responsibility |
-| --- | --- |
-| `planInstruction` | Pure instructional strategy and permission selection |
-| `runInstruction` | Bounded session orchestration with optional host ports |
+| Operation                 | Responsibility                                            |
+| ------------------------- | --------------------------------------------------------- |
+| `planInstruction`         | Pure instructional strategy and permission selection      |
+| `runInstruction`          | Bounded session orchestration with optional host ports    |
 | `projectCommittedSummary` | Pure projection of an authorized, committed host decision |
 
 The package also exports the policy and summary versions, library session ceilings and TypeScript contracts. Internal modules are not public entry points.

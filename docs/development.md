@@ -8,13 +8,13 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm typecheck` | Strict source and test type checking |
-| `pnpm check:style` | Biome formatting and lint checks |
-| `pnpm format` | Apply formatting |
-| `pnpm test` | Source-level unit, integration and security tests |
-| `pnpm build` | ESM and declaration output in `dist/` |
+| Command               | Purpose                                                   |
+| --------------------- | --------------------------------------------------------- |
+| `pnpm typecheck`      | Strict source and test type checking                      |
+| `pnpm check:style`    | Biome formatting and lint checks                          |
+| `pnpm format`         | Apply formatting                                          |
+| `pnpm test`           | Source-level unit, integration and security tests         |
+| `pnpm build`          | ESM and declaration output in `dist/`                     |
 | `pnpm verify:package` | Verify an already built package and run offline consumers |
 
 Keep runtime dependencies empty. Tests use synthetic learner data and independent host fixtures. They exercise policy decisions, malformed requests, permissions, provider failures, resource limits, memory lifecycle and summary reconciliation.
