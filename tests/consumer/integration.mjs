@@ -283,13 +283,21 @@ test("summary delivery is read-only and mismatched/revoked snapshots are withhel
   const ledger = Object.freeze({ decision: "credited" });
   const admitted = projectCommittedSummary(authorization, undefined, event);
   assert.equal(admitted.status, "applied");
-  const revoked = projectCommittedSummary(authorization, admitted.projection, {
-    ...event,
+  // Revocation must never carry the feedback from the superseded snapshot.
+  const { feedback, ...lineage } = event;
+  const revocation = {
+    ...lineage,
     eventId: "revocation",
     revision: 2,
     supersedesRevision: 1,
     disposition: "revoked",
+  };
+  const invalid = projectCommittedSummary(authorization, admitted.projection, {
+    ...revocation,
+    feedback,
   });
+  assert.equal(invalid.status, "invalid_input");
+  const revoked = projectCommittedSummary(authorization, admitted.projection, revocation);
   assert.equal(revoked.status, "revoked");
   for (const [projection, revision, expected] of [
     [admitted.projection, 1, "available"],
