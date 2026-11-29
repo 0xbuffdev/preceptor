@@ -40,7 +40,12 @@ function run(args, cwd) {
 
 const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 assert.equal(manifest.name, "@0xbuff/preceptor");
-assert.equal(manifest.private, true);
+assert.equal(manifest.private, false);
+assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+assert.deepEqual(manifest.publishConfig, {
+  access: "public",
+  registry: "https://registry.npmjs.org/",
+});
 assert.equal(manifest.license, "Apache-2.0");
 assert.equal(manifest.type, "module");
 assert.deepEqual(manifest.exports, {
@@ -348,6 +353,10 @@ try {
     path.join(consumerDir, "scoped-memory.ts"),
     fixture.replace('"../../src/index"', '"@0xbuff/preceptor"'),
   );
+  const readme = await readFile(path.join(installed, "README.md"), "utf8");
+  const quickStart = readme.match(/## Quick start\n[\s\S]*?```ts\n([\s\S]*?)\n```/);
+  assert.ok(quickStart?.[1], "README quick start missing");
+  await writeFile(path.join(consumerDir, "quick-start.ts"), quickStart[1]);
   const examples = ["model-free", "custom-model", "custom-memory", "custom-summary"];
   const exampleFiles = [];
   for (const example of examples) {
@@ -376,11 +385,13 @@ try {
       "--moduleResolution",
       "NodeNext",
       "consumer.ts",
+      "quick-start.ts",
       "scoped-memory.ts",
       ...exampleFiles,
     ],
     consumerDir,
   );
+  console.log(run(["compiled/quick-start.js"], consumerDir));
   console.log(run(["compiled/consumer.js"], consumerDir));
   console.log(run(["--test", "integration.mjs"], consumerDir));
   for (const example of examples) {

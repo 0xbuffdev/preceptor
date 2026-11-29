@@ -5,6 +5,7 @@ export default defineConfig({
   outDir: "dist",
   format: "esm",
   platform: "neutral",
+  external: ["node:crypto"],
   target: "es2022",
   fixedExtension: false,
   clean: true,
