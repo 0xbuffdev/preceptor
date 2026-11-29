@@ -4,7 +4,7 @@ Preceptor is published as [`@0xbuff/preceptor`](https://www.npmjs.com/package/@0
 
 ## Prepare a release
 
-Update the package version and move the relevant Unreleased changelog entries into a dated section for that version. Keep release scripts and their fixtures in step with the version. Review contributor rights, license notices and the changes since the previous release.
+Update the package version and move the relevant Unreleased changelog entries into a dated section for that version. The release scripts read the version from the checked-out package manifest. Review contributor rights, license notices and the changes since the previous release.
 
 Use the documented Node.js and pnpm toolchain on a clean checkout:
 

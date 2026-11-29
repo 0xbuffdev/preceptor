@@ -4,6 +4,14 @@ Notable changes to Preceptor are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-29
+
+### Changed
+
+- Simplified the npm installation command in the README.
+- Updated the release, licensing and development guides for ongoing maintenance, removing first-publication instructions.
+- Release preflight and staging now use the version in the checked-out package manifest, with regression checks for version and archive mismatches.
+
 ## [0.0.1] - 2026-11-29
 
 ### Added
