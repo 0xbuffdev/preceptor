@@ -156,7 +156,12 @@ describe("memory session dispatch", () => {
         { ...own.seed, revision, text: own.updated, sourceRef: own.source },
       ]);
       const evidence = JSON.stringify([own.inputs, result, own.store.active()]);
-      for (const canary of [foreign.seed.text, foreign.updated, foreign.source, foreign.sessionId]) {
+      for (const canary of [
+        foreign.seed.text,
+        foreign.updated,
+        foreign.source,
+        foreign.sessionId,
+      ]) {
         expect(evidence).not.toContain(canary);
       }
     }
