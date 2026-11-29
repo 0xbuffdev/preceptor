@@ -14,4 +14,3 @@ Notable changes to Preceptor are recorded here. The format follows [Keep a Chang
 - Scoped narrative memory contracts for recall, creation, revision-bound updates and forget proposals, with host-owned consent, replay suppression and lifecycle interfaces.
 - Pure projection of authorized committed academic-result summaries, including duplicate delivery, corrections, revocation, conflict withholding and read-only session context.
 - Node.js 24+ ESM and TypeScript declarations, Apache-2.0 licensing, zero runtime dependencies, integration examples and independent offline packed-consumer checks.
-
