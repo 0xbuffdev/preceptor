@@ -1,0 +1,17 @@
+name: Feature request
+description: Propose an improvement to the public library
+title: "[Proposal]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the interface, alternatives and host responsibilities.
+    validations:
+      required: true

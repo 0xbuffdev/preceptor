@@ -1,8 +1,10 @@
 # Contributing
 
-Preceptor is under development. Read [AGENTS.md](AGENTS.md) before making changes.
+Preceptor welcomes reproducible bug reports, documentation corrections and technical proposals. Open an issue before changing a public contract or the architecture. Follow the [security policy](SECURITY.md) for confidential reports.
 
-Use Node.js 24 or later, pnpm 11.2.2 and the versions locked in the repository. From the root:
+## Development
+
+Install Node.js 24+ and pnpm 11.2.2, then run:
 
 ```sh
 corepack enable
@@ -10,6 +12,10 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-Use `pnpm test` for the full test suite, `pnpm format` to format files and `pnpm check:style` for non-mutating style checks. The full check also builds the package and installs its local archive in an independent offline consumer.
+Use a focused branch and add positive and negative tests for changed behavior. The full check runs typechecking, Biome, Vitest, the build and offline installed-package tests. See the [development guide](docs/development.md) and [repository instructions](AGENTS.md).
 
-Open focused pull requests with the approved scope, tests and any outstanding limitations. Use synthetic learner data in tests. Contributions must comply with [Apache-2.0](LICENSE). Do not transfer private code or contribute material without confirmed rights.
+## Pull requests
+
+Explain the intended behavior, relevant issue, and the checks you ran. Record the tested commit and anything not run. Use synthetic learner data; preserve the independent, zero-runtime-dependency library and keep confidential material out of public changes. Public contract changes require maintainer approval.
+
+Contributions intentionally submitted for inclusion follow Section 5 of the [Apache License 2.0](LICENSE), unless explicitly stated otherwise or covered by a separate agreement. Do not submit material you lack permission to distribute.
