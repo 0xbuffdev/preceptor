@@ -8,13 +8,13 @@ The planner works offline without a language model. Applications can supply thei
 
 ## Installation
 
-Requires Node.js 24 or later and ESM. Install the version you intend to use:
+Preceptor requires Node.js 24 or later and ESM.
 
 ```sh
-npm install @0xbuff/preceptor@0.0.1
+npm install @0xbuff/preceptor
 ```
 
-If the version is not available on npm, build and test from source using the development commands below. Pin the version you have tested.
+Pin the version you have tested when deploying an application. The package is available on [npm](https://www.npmjs.com/package/@0xbuff/preceptor).
 
 ## Quick start
 
@@ -89,7 +89,7 @@ Narrative memory and academic-result summaries are separate. The host owns stora
 | [Architecture](https://github.com/0xbuffdev/preceptor/blob/main/docs/architecture.md)     | Module boundaries and host responsibilities             |
 | [Examples](https://github.com/0xbuffdev/preceptor/tree/main/examples)                     | Offline planning, model, memory and summary integration |
 
-The current policy is `preceptor-policy-v1`; committed summaries use `preceptor-summary-v1`. Only the package root is exported. The library does not include a model provider, storage backend or review scheduler.
+Import the public API from `@0xbuff/preceptor`. The policy revision is `preceptor-policy-v1`, and committed summaries use `preceptor-summary-v1`. Supply your own model provider or storage adapter if needed; scheduling remains a host responsibility.
 
 ## Development
 

@@ -23,6 +23,6 @@ Keep runtime dependencies empty. Tests use synthetic learner data and independen
 
 The verifier packs locally with scripts disabled, checks the exact archive inventory and digest, and installs it offline in an independent temporary project. It tests the public ESM surface, import purity, TypeScript declarations, runtime integrations, the README quick start and all four shipped examples. No provider or workspace alias is needed. Temporary files are removed after verification.
 
-The read-only quality workflow runs on Ubuntu and Windows and retains the tested archive and evidence JSON for the exact commit. See [release verification](releasing.md).
+The quality workflow runs on Ubuntu and Windows and retains the tested archive and evidence JSON for the exact commit. Run the separate release audit for a proposed unpublished version. See [release verification](releasing.md).
 
 Do not edit generated `dist/` files. Keep examples and documentation in step with the public contract. See [contributing](../CONTRIBUTING.md) and [security](../SECURITY.md).

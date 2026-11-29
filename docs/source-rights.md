@@ -1,7 +1,7 @@
 # Source rights and licensing
 
-Preceptor is maintained in one standalone repository. Its source was developed independently of private application code, learner records and provider implementations. The development toolchain shares dependency versions with Assay; no Assay runtime code is bundled.
+Preceptor is licensed under Apache-2.0. See [LICENSE](../LICENSE) and [COPYRIGHT.md](../COPYRIGHT.md) for the terms and notices.
 
-0xBUFF selected Apache-2.0 on 2026-11-28. On 2026-11-29, the maintainer [confirmed source provenance and sufficient ownership and contributor rights](https://github.com/0xbuffdev/preceptor/pull/10#issuecomment-7253842200) for the reviewed implementation. See [LICENSE](../LICENSE) and [COPYRIGHT.md](../COPYRIGHT.md). New contributions must comply with the license and maintainers must review their provenance.
+The source was developed independently of private application code, learner records and provider implementations. On November 29, 2026, the maintainer [confirmed source provenance and sufficient ownership and contributor rights](https://github.com/0xbuffdev/preceptor/pull/10#issuecomment-7253842200) for the initial release.
 
-The public repository and publishable package metadata do not themselves authorize npm publication. Review the exact archive before each release; see [releasing](releasing.md).
+New contributions must comply with the license. Maintainers review contributor rights and the contents of each release archive. See [contributing](../CONTRIBUTING.md) and [releasing](releasing.md).
