@@ -48,7 +48,7 @@
     "typescript": "5.9.3",
     "vitest": "4.1.12"
   },
-  "homepage": "https://github.com/0xbuffdev/preceptor#readme",
+  "homepage": "https://docs.0xbuff.com/docs/preceptor",
   "keywords": [
     "education",
     "instruction",
