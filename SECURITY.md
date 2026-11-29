@@ -4,7 +4,7 @@ Report vulnerabilities involving unauthorized tool execution, assessment-lock by
 
 ## Supported versions
 
-The first public npm release is being prepared. Reports against the current repository are welcome. After publication, maintainers prioritize the latest release; no fixed response time, backport schedule or bug bounty is promised.
+Maintainers prioritize reports against the latest release and the current repository. No fixed response time, backport schedule or bug bounty is promised.
 
 ## Reporting a vulnerability
 

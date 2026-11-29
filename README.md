@@ -8,13 +8,13 @@ The planner works offline without a language model. Applications can supply thei
 
 ## Installation
 
-Requires Node.js 24 or later and ESM. The first release, `0.0.1`, is being prepared. Once the version is available on npm:
+Requires Node.js 24 or later and ESM. Install the version you intend to use:
 
 ```sh
 npm install @0xbuff/preceptor@0.0.1
 ```
 
-Until then, build and test from source using the development commands below. Pin the version you have tested.
+If the version is not available on npm, build and test from source using the development commands below. Pin the version you have tested.
 
 ## Quick start
 
