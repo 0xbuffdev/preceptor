@@ -281,7 +281,10 @@ try {
     JSON.parse(await readFile(path.join(installed, "package.json"), "utf8")),
     manifest,
   );
-  assert.deepEqual((await listSource(installed)).sort(), item.files.map((file) => file.path).sort());
+  assert.deepEqual(
+    (await listSource(installed)).sort(),
+    item.files.map((file) => file.path).sort(),
+  );
   for (const file of item.files) {
     if (file.path === "package.json") continue;
     assert.deepEqual(
@@ -295,10 +298,7 @@ try {
     assert.doesNotMatch(contents, /sourceMappingURL\s*=|sourceURL\s*=|"sourcesContent"\s*:/);
     const ast = ts.createSourceFile(file, contents, ts.ScriptTarget.Latest, true);
     function visit(node) {
-      if (
-        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-        node.moduleSpecifier
-      ) {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
         assert.ok(ts.isStringLiteral(node.moduleSpecifier));
         assert.equal(node.moduleSpecifier.text, "node:crypto");
       }

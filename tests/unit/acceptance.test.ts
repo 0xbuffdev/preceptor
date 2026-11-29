@@ -13,7 +13,7 @@ import { scopedMemory } from "../fixtures/scoped-memory";
 
 describe("standalone acceptance invariants", () => {
   it("accounts exact JSON UTF-8 envelopes and enforces the narrowest output ceiling", () => {
-    for (const text of ["", "ASCII", "é", "😀", "\n\"\\", "\ud800"]) {
+    for (const text of ["", "ASCII", "é", "😀", '\n"\\', "\ud800"]) {
       for (const count of [1, 8, 64]) {
         const value = { text: text.repeat(count), nested: [true, null, 42] };
         const bytes = Buffer.byteLength(JSON.stringify(value));
