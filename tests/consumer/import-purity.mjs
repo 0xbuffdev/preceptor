@@ -3,18 +3,42 @@ import crypto from "node:crypto";
 import { registerHooks, syncBuiltinESMExports } from "node:module";
 
 const packageRoot = new URL("./node_modules/@0xbuff/preceptor/", import.meta.url).href;
+const controlSource = [
+  'try { await fetch("https://invalid.example"); } catch {}',
+  'try { await import("node:fs"); } catch {}',
+].join("\n");
+const controlUrl = `data:text/javascript,${encodeURIComponent(controlSource)}`;
+const attempts = [];
+
+function forbidden(effect) {
+  attempts.push(effect);
+  throw new Error("Package import attempted an effect");
+}
+
+function assertNoEffects() {
+  assert.equal(attempts.length, 0, `Import attempted effects: ${attempts.join(", ")}`);
+}
+
+function assertGlobals(before) {
+  const after = Object.getOwnPropertyDescriptors(globalThis);
+  assert.deepEqual(Reflect.ownKeys(after), Reflect.ownKeys(before));
+  for (const key of Reflect.ownKeys(before)) {
+    assert.deepEqual(after[key], before[key], String(key));
+    assert.equal(after[key].value, before[key].value, String(key));
+  }
+}
+
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (context.parentURL?.startsWith(packageRoot)) {
-      assert.equal(specifier, "node:crypto", "Unexpected package import");
+    if (
+      (context.parentURL?.startsWith(packageRoot) || context.parentURL === controlUrl) &&
+      specifier !== "node:crypto"
+    ) {
+      forbidden(`resolve:${specifier}`);
     }
     return nextResolve(specifier, context);
   },
 });
-
-function forbidden() {
-  throw new Error("Package import attempted an effect");
-}
 
 const originals = {
   fetch: globalThis.fetch,
@@ -24,16 +48,33 @@ const originals = {
   createHash: crypto.createHash,
 };
 try {
-  globalThis.fetch = forbidden;
-  globalThis.setTimeout = forbidden;
-  globalThis.setInterval = forbidden;
-  globalThis.setImmediate = forbidden;
-  crypto.createHash = forbidden;
+  globalThis.fetch = () => forbidden("fetch");
+  globalThis.setTimeout = () => forbidden("setTimeout");
+  globalThis.setInterval = () => forbidden("setInterval");
+  globalThis.setImmediate = () => forbidden("setImmediate");
+  crypto.createHash = () => forbidden("createHash");
   syncBuiltinESMExports();
-  const before = Reflect.ownKeys(globalThis);
+
+  // Negative control: even a successful import that catches both failures must fail the gate.
+  await import(controlUrl);
+  assert.deepEqual(attempts, ["fetch", "resolve:node:fs"]);
+  assert.throws(assertNoEffects, /Import attempted effects/);
+  attempts.length = 0;
+
+  // Negative control: same-key global replacement must also be detected.
+  const before = Object.getOwnPropertyDescriptors(globalThis);
+  const guardedFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = () => forbidden("replacement");
+    assert.throws(() => assertGlobals(before));
+  } finally {
+    globalThis.fetch = guardedFetch;
+  }
+
   const api = await import("@0xbuff/preceptor");
   assert.equal(typeof api.planInstruction, "function");
-  assert.deepEqual(Reflect.ownKeys(globalThis), before);
+  assertNoEffects();
+  assertGlobals(before);
 } finally {
   globalThis.fetch = originals.fetch;
   globalThis.setTimeout = originals.setTimeout;

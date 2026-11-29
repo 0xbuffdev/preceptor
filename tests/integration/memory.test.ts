@@ -57,6 +57,111 @@ const fact: MemoryFact = {
 };
 
 describe("memory session dispatch", () => {
+  it("isolates overlapping sessions with identical opaque fact and call identities", async () => {
+    const arrived: string[] = [];
+    let release: (() => void) | undefined;
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    function start(scope: string, revision: number) {
+      const store = scopedMemory();
+      const seed = { ...fact, revision, text: `Original ${scope}`, sourceRef: `seed-${scope}` };
+      const updated = `Updated ${scope}`;
+      const sessionId = `session-${scope}`;
+      const source = `mutation-${scope}`;
+      store.seed(seed);
+      const port = store.bind(sessionId, source);
+      const memory = { ...port, recall: vi.fn(port.recall), remember: vi.fn(port.remember) };
+      const inputs: ModelInput[] = [];
+      const generate = vi.fn<ModelPort["generate"]>(async (input) => {
+        inputs.push(input);
+        if (inputs.length === 1) {
+          return {
+            kind: "tools",
+            attribution,
+            requests: [{ callId: "recall", operation: "memory.recall", arguments: {} }],
+          };
+        }
+        if (inputs.length === 2) {
+          // Both runs must have delivered their own recall before either can mutate.
+          arrived.push(scope);
+          if (arrived.length === 2) release?.();
+          await barrier;
+          return {
+            kind: "tools",
+            attribution,
+            requests: [
+              {
+                callId: "update",
+                operation: "memory.remember",
+                arguments: {
+                  kind: "observation",
+                  text: updated,
+                  factId: seed.factId,
+                  expectedRevision: revision,
+                },
+              },
+            ],
+          };
+        }
+        return { kind: "final", attribution, text: updated };
+      });
+      const result = runInstruction(
+        { ...host, sessionId },
+        { ...request, limits: { elapsedMs: 3000 } },
+        { memory, model: { ...attribution, generate } },
+      );
+      return { store, seed, updated, sessionId, source, memory, inputs, result };
+    }
+
+    const first = start("alpha", 1);
+    const second = start("beta", 4);
+    const [left, right] = await Promise.all([first.result, second.result]);
+    expect(arrived.sort()).toEqual(["alpha", "beta"]);
+    for (const [own, foreign, result] of [
+      [first, second, left],
+      [second, first, right],
+    ] as const) {
+      const revision = own.seed.revision + 1;
+      const operationId = JSON.stringify([1, own.source, own.sessionId, 2]);
+      expect(own.inputs).toHaveLength(3);
+      expect(own.inputs[1]?.context.toolResults[0]).toMatchObject({
+        callId: "recall",
+        memory: { facts: [own.seed], completeness: "complete" },
+      });
+      expect(own.inputs[2]?.context.toolResults).toMatchObject([
+        { callId: "recall", memory: { facts: [] } },
+        {
+          callId: "update",
+          mutation: { kind: "applied", factId: own.seed.factId, revision, operationId },
+        },
+      ]);
+      expect(result).toMatchObject({
+        status: "completed",
+        advisory: own.updated,
+        usage: { modelRequests: 3, toolAttempts: 2, memoryItems: 1 },
+        toolOutcomes: [
+          { operation: "memory.recall", status: "completed" },
+          {
+            operation: "memory.remember",
+            status: "completed",
+            mutation: { kind: "applied", factId: own.seed.factId, revision, operationId },
+          },
+        ],
+      });
+      expect(own.memory.recall).toHaveBeenCalledTimes(1);
+      expect(own.memory.remember).toHaveBeenCalledTimes(1);
+      expect(own.store.active()).toEqual([
+        { ...own.seed, revision, text: own.updated, sourceRef: own.source },
+      ]);
+      const evidence = JSON.stringify([own.inputs, result, own.store.active()]);
+      for (const canary of [foreign.seed.text, foreign.updated, foreign.source, foreign.sessionId]) {
+        expect(evidence).not.toContain(canary);
+      }
+    }
+  });
+
   it("requires an authorized delivered revision and scrubs retracted text from future context", async () => {
     const store = scopedMemory();
     store.seed(fact);
