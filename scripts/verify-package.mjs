@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -195,6 +196,9 @@ for (const [file, allowed] of Object.entries(sourceEdges)) {
       }
     }
     if (ts.isImportEqualsDeclaration(node)) assert.fail("Import equals is not allowed");
+    if (ts.isIdentifier(node) && node.text === "process") {
+      assert.fail(`Unexpected process access in ${file}`);
+    }
     if (ts.isCallExpression(node)) {
       assert.notEqual(node.expression.kind, ts.SyntaxKind.ImportKeyword, "Dynamic import");
       if (ts.isIdentifier(node.expression)) assert.notEqual(node.expression.text, "require");
@@ -240,6 +244,13 @@ try {
     "package.json",
   ]);
 
+  const archive = path.join(archiveDir, item.filename);
+  const archiveBytes = await readFile(archive);
+  const sha256 = createHash("sha256").update(archiveBytes).digest("hex");
+  const integrity = `sha512-${createHash("sha512").update(archiveBytes).digest("base64")}`;
+  assert.equal(item.integrity, integrity);
+  assert.equal(item.size, archiveBytes.length);
+
   await writeFile(
     path.join(consumerDir, "package.json"),
     JSON.stringify({ private: true, type: "module" }),
@@ -270,6 +281,43 @@ try {
     JSON.parse(await readFile(path.join(installed, "package.json"), "utf8")),
     manifest,
   );
+  assert.deepEqual(
+    (await listSource(installed)).sort(),
+    item.files.map((file) => file.path).sort(),
+  );
+  for (const file of item.files) {
+    if (file.path === "package.json") continue;
+    assert.deepEqual(
+      await readFile(path.join(installed, file.path)),
+      await readFile(path.join(root, file.path)),
+      file.path,
+    );
+  }
+  for (const file of ["dist/index.js", "dist/index.d.ts"]) {
+    const contents = await readFile(path.join(installed, file), "utf8");
+    assert.doesNotMatch(contents, /sourceMappingURL\s*=|sourceURL\s*=|"sourcesContent"\s*:/);
+    const ast = ts.createSourceFile(file, contents, ts.ScriptTarget.Latest, true);
+    function visit(node) {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+        assert.ok(ts.isStringLiteral(node.moduleSpecifier));
+        assert.equal(node.moduleSpecifier.text, "node:crypto");
+      }
+      if (ts.isImportEqualsDeclaration(node)) assert.fail("Import equals in packed output");
+      if (ts.isImportTypeNode(node)) {
+        assert.ok(ts.isLiteralTypeNode(node.argument));
+        assert.ok(ts.isStringLiteral(node.argument.literal));
+        assert.equal(node.argument.literal.text, "node:crypto");
+      }
+      if (ts.isCallExpression(node)) {
+        assert.notEqual(node.expression.kind, ts.SyntaxKind.ImportKeyword, "Dynamic import");
+        if (ts.isIdentifier(node.expression)) assert.notEqual(node.expression.text, "require");
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(ast);
+    assert.equal(ast.referencedFiles.length, 0);
+    assert.equal(ast.typeReferenceDirectives.length, 0);
+  }
   for (const file of ["LICENSE", "COPYRIGHT.md"]) {
     assert.equal(
       await readFile(path.join(installed, file), "utf8"),
@@ -284,9 +332,10 @@ try {
     await readFile(path.join(installed, "COPYRIGHT.md"), "utf8"),
     /Copyright 2026 0xBUFF/,
   );
-  for (const file of ["consumer.mjs", "consumer.ts"]) {
+  for (const file of ["consumer.mjs", "consumer.ts", "import-purity.mjs"]) {
     await copyFile(path.join(root, "tests/consumer", file), path.join(consumerDir, file));
   }
+  run(["import-purity.mjs"], consumerDir);
   run(["consumer.mjs"], consumerDir);
   run(
     [
@@ -304,6 +353,41 @@ try {
     consumerDir,
   );
   console.log("Independent offline ESM and TypeScript package checks passed.");
+  console.log(`Verified archive SHA-256: ${sha256}`);
+  if (process.env.PRECEPTOR_CANDIDATE === "1") {
+    const git = (args) => {
+      const result = spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 10_000 });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    const commit = git(["rev-parse", "HEAD"]);
+    assert.match(commit, /^[a-f0-9]{40}$/);
+    assert.equal(commit, process.env.PRECEPTOR_CANDIDATE_SHA);
+    assert.equal(git(["status", "--porcelain", "--untracked-files=all"]), "");
+    const output = path.join(root, ".candidate");
+    await rm(output, { recursive: true, force: true });
+    await mkdir(output);
+    await copyFile(archive, path.join(output, item.filename));
+    await writeFile(
+      path.join(output, "evidence.json"),
+      `${JSON.stringify(
+        {
+          commit,
+          name: item.name,
+          version: item.version,
+          filename: item.filename,
+          sha256,
+          integrity,
+          bytes: archiveBytes.length,
+          files: item.files.map((file) => file.path).sort(),
+          node: process.version,
+          platform: process.platform,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

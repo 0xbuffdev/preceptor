@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
@@ -34,3 +35,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: git diff --exit-code -- pnpm-lock.yaml
       - run: pnpm check
+        env:
+          PRECEPTOR_CANDIDATE: "1"
+          PRECEPTOR_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preceptor-candidate-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: .candidate/
+          include-hidden-files: true
+          if-no-files-found: error
