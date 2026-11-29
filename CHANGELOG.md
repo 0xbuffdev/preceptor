@@ -4,10 +4,6 @@ Notable changes to Preceptor are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
-### Changed
-
-- Simplified the npm installation instructions and updated the release and licensing guides for ongoing maintenance.
-
 ## [0.0.1] - 2026-11-29
 
 ### Added
