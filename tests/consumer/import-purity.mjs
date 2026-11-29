@@ -23,10 +23,19 @@ function assertGlobals(before) {
   const after = Object.getOwnPropertyDescriptors(globalThis);
   assert.deepEqual(Reflect.ownKeys(after), Reflect.ownKeys(before));
   for (const key of Reflect.ownKeys(before)) {
-    assert.deepEqual(after[key], before[key], String(key));
-    assert.equal(after[key].value, before[key].value, String(key));
+    const previous = before[key];
+    const current = after[key];
+    assert.ok(current, `Missing global: ${String(key)}`);
+    assert.deepEqual(Reflect.ownKeys(current), Reflect.ownKeys(previous), String(key));
+    for (const field of Reflect.ownKeys(previous)) {
+      assert.ok(Object.is(current[field], previous[field]), `Changed global: ${String(key)}`);
+    }
   }
 }
+
+// Initialize Node's lazy Undici globals in the harness, without sending a request.
+// The package must still leave all globals unchanged, including these symbols.
+assert.equal(new Response().status, 200);
 
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -66,11 +75,13 @@ try {
   const guardedFetch = globalThis.fetch;
   try {
     globalThis.fetch = () => forbidden("replacement");
-    assert.throws(() => assertGlobals(before));
+    assert.throws(() => assertGlobals(before), /Changed global: fetch/);
   } finally {
     globalThis.fetch = guardedFetch;
   }
 
+  // Check the harness itself has restored the original guarded state.
+  assertGlobals(before);
   const api = await import("@0xbuff/preceptor");
   assert.equal(typeof api.planInstruction, "function");
   assertNoEffects();
