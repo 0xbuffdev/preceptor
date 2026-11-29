@@ -1,8 +1,8 @@
 {
   "name": "@0xbuff/preceptor",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Portable instructional engine for guided learning and practice",
-  "private": true,
+  "private": false,
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@11.2.2",
@@ -38,6 +38,7 @@
     "check:style": "biome check .",
     "lint": "biome lint .",
     "verify:package": "node scripts/verify-package.mjs",
+    "check:release-preflight": "bash tests/release-preflight.sh",
     "check": "pnpm typecheck && pnpm check:style && pnpm test && pnpm build && pnpm verify:package"
   },
   "devDependencies": {
@@ -46,5 +47,17 @@
     "tsdown": "0.23.7",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
+  },
+  "homepage": "https://github.com/0xbuffdev/preceptor#readme",
+  "keywords": [
+    "education",
+    "instruction",
+    "tutoring",
+    "learning",
+    "pedagogy"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }
