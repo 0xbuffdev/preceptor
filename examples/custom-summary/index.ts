@@ -2,7 +2,7 @@ import {
   projectCommittedSummary,
   SUMMARY_SCHEMA_VERSION,
   type SummaryAuthorization,
-} from "../../src/index";
+} from "@0xbuff/preceptor";
 
 // Synthetic, already-authorized host data. A real host loads its stored state and receipt.
 const authorization: SummaryAuthorization = {
@@ -28,4 +28,6 @@ const result = projectCommittedSummary(authorization, undefined, {
   disposition: "credited",
   feedback: "Use the public feedback to plan your next practice.",
 });
+if (result.status !== "applied" || result.projection.status !== "active")
+  throw new Error("Expected an active committed summary");
 console.log(result.status);

@@ -5,7 +5,7 @@ import {
   type ModelPort,
   POLICY_REVISION,
   runInstruction,
-} from "../../src/index";
+} from "@0xbuff/preceptor";
 
 const host: HostPolicy = {
   policyRevision: POLICY_REVISION,
@@ -53,10 +53,16 @@ const model: ModelPort = {
   },
 };
 
-console.log(
-  await runInstruction(
-    host,
-    { assistance: "generate", text: "Help me practice" },
-    { memory, model },
-  ),
+const result = await runInstruction(
+  host,
+  { assistance: "generate", text: "Help me practice" },
+  { memory, model },
 );
+if (
+  result.status !== "completed" ||
+  result.usage.memoryItems !== 1 ||
+  result.usage.toolAttempts !== 1 ||
+  result.usage.modelRequests !== 2
+)
+  throw new Error("Expected one recalled fact and an advisory result");
+console.log(result.status);

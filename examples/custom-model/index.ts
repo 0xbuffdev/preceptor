@@ -28,4 +28,6 @@ const result = await runInstruction(
   { assistance: "generate", text: "Help me study" },
   { model },
 );
+if (result.status !== "completed" || result.usage.modelRequests !== 1 || !result.advisory)
+  throw new Error("Expected an attributed advisory result");
 console.log(result.status);
