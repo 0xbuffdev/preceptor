@@ -38,6 +38,7 @@
     "check:style": "biome check .",
     "lint": "biome lint .",
     "verify:package": "node scripts/verify-package.mjs",
+    "check:release-preflight": "bash tests/release-preflight.sh",
     "check": "pnpm typecheck && pnpm check:style && pnpm test && pnpm build && pnpm verify:package"
   },
   "devDependencies": {
@@ -48,13 +49,7 @@
     "vitest": "4.1.12"
   },
   "homepage": "https://github.com/0xbuffdev/preceptor#readme",
-  "keywords": [
-    "education",
-    "instruction",
-    "tutoring",
-    "learning",
-    "pedagogy"
-  ],
+  "keywords": ["education", "instruction", "tutoring", "learning", "pedagogy"],
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"

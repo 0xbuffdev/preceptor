@@ -34,13 +34,16 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: git diff --exit-code -- pnpm-lock.yaml
+      - name: Test release preflight with synthetic inputs
+        if: matrix.os == 'ubuntu-latest'
+        run: pnpm check:release-preflight
       - run: pnpm check
         env:
           PRECEPTOR_CANDIDATE: "1"
           PRECEPTOR_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         with:
-          name: preceptor-candidate-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+          name: preceptor-candidate-${{ matrix.os }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
           path: .candidate/
           include-hidden-files: true
           if-no-files-found: error
