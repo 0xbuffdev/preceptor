@@ -337,11 +337,38 @@ try {
   }
   run(["import-purity.mjs"], consumerDir);
   run(["consumer.mjs"], consumerDir);
+  await copyFile(
+    path.join(root, "tests/consumer/integration.mjs"),
+    path.join(consumerDir, "integration.mjs"),
+  );
+  // Reuse the synthetic host fixture, changing only its type-only import to the installed API.
+  const fixture = await readFile(path.join(root, "tests/fixtures/scoped-memory.ts"), "utf8");
+  assert.equal(fixture.split('"../../src/index"').length, 2);
+  await writeFile(
+    path.join(consumerDir, "scoped-memory.ts"),
+    fixture.replace('"../../src/index"', '"@0xbuff/preceptor"'),
+  );
+  const examples = ["model-free", "custom-model", "custom-memory", "custom-summary"];
+  const exampleFiles = [];
+  for (const example of examples) {
+    const relative = `examples/${example}/index.ts`;
+    await mkdir(path.dirname(path.join(consumerDir, relative)), { recursive: true });
+    await copyFile(path.join(root, relative), path.join(consumerDir, relative));
+    exampleFiles.push(relative);
+  }
   run(
     [
       require.resolve("typescript/bin/tsc"),
       "--strict",
-      "--noEmit",
+      "--types",
+      "node",
+      "--typeRoots",
+      path.join(root, "node_modules/@types"),
+      "--noEmitOnError",
+      "--rootDir",
+      ".",
+      "--outDir",
+      "compiled",
       "--target",
       "ES2022",
       "--module",
@@ -349,9 +376,17 @@ try {
       "--moduleResolution",
       "NodeNext",
       "consumer.ts",
+      "scoped-memory.ts",
+      ...exampleFiles,
     ],
     consumerDir,
   );
+  console.log(run(["compiled/consumer.js"], consumerDir));
+  console.log(run(["--test", "integration.mjs"], consumerDir));
+  for (const example of examples) {
+    console.log(`Installed example: ${example}`);
+    console.log(run([`compiled/examples/${example}/index.js`], consumerDir));
+  }
   console.log("Independent offline ESM and TypeScript package checks passed.");
   console.log(`Verified archive SHA-256: ${sha256}`);
   if (process.env.PRECEPTOR_CANDIDATE === "1") {
