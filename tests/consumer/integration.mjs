@@ -146,32 +146,34 @@ test("sequential lesson and practice through the installed API", async () => {
   assert.equal(practice.calls.length, 1);
   assert.deepEqual(practice.calls[0][0], practiceCall.arguments);
   assert.equal(script.inputs.length, 2);
-  assert.deepEqual(script.inputs[0].tools.map((entry) => entry.operation), [
-    "lesson.read",
-    "practice.suggest",
-  ]);
+  assert.deepEqual(
+    script.inputs[0].tools.map((entry) => entry.operation),
+    ["lesson.read", "practice.suggest"],
+  );
   assert.deepEqual(script.inputs[1].context.toolResults[0].lesson, excerpt);
   assert.deepEqual(script.inputs[1].context.toolResults[1].suggestions, suggestions.suggestions);
   assert.equal(result.usage.modelRequests, 2);
   assert.equal(result.usage.toolAttempts, 2);
-  assert.deepEqual(result.toolOutcomes.map((entry) => entry.status), ["completed", "completed"]);
+  assert.deepEqual(
+    result.toolOutcomes.map((entry) => entry.status),
+    ["completed", "completed"],
+  );
 });
 
 test("denies unauthorized operations and withholds a mismatched required lesson", async () => {
   const lesson = observed(async () => ({ ...excerpt, revision: "wrong", text: "protected" }));
   const practice = observed(async () => suggestions);
   const script = scripted(tools(lessonCall, practiceCall, call("grade", "grade.write")), final);
-  const result = await runInstruction(
-    { ...host, grants: [] },
-    request,
-    { model: script.port, lesson: lesson.invoke, practice: practice.invoke },
-  );
+  const result = await runInstruction({ ...host, grants: [] }, request, {
+    model: script.port,
+    lesson: lesson.invoke,
+    practice: practice.invoke,
+  });
   assert.equal(result.status, "incomplete_context");
-  assert.deepEqual(result.toolOutcomes.map((entry) => entry.reason), [
-    "not_permitted",
-    "not_permitted",
-    "unknown_operation",
-  ]);
+  assert.deepEqual(
+    result.toolOutcomes.map((entry) => entry.reason),
+    ["not_permitted", "not_permitted", "unknown_operation"],
+  );
   assert.equal(result.usage.toolAttempts, 3);
   assert.equal(lesson.calls.length, 0);
   assert.equal(practice.calls.length, 0);
