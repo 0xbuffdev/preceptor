@@ -1,5 +1,6 @@
 import type { MemoryMutationResponse } from "./memory";
 import type { Capability, InstructionIntent, InstructionPlan, LessonReference } from "./policy";
+import type { SummaryContext, SummaryReadAuthorization, SummaryReference } from "./summary";
 
 export interface SessionLimits {
   readonly contextBytes: number;
@@ -47,6 +48,7 @@ export interface SessionRequest {
 export interface SessionOptions {
   readonly limits?: Partial<SessionLimits>;
   readonly requiredLesson?: boolean;
+  readonly summary?: SummaryReadAuthorization;
   readonly signal?: AbortSignal;
 }
 
@@ -101,6 +103,8 @@ export interface SessionProvenance {
   readonly policyRevision: InstructionPlan["policyRevision"];
   readonly model?: ModelIdentity;
   readonly lesson?: LessonReference;
+  readonly summaryStatus?: SummaryContext["status"] | "not_delivered";
+  readonly summary?: SummaryReference;
 }
 
 interface SessionEvidence {
@@ -125,7 +129,10 @@ export type SessionResult = SessionEvidence &
     | { readonly status: "completed"; readonly plan: InstructionPlan; readonly advisory?: string }
     | {
         readonly status: "incomplete_context";
-        readonly reason: "required_lesson_unavailable" | "tool_context_incomplete";
+        readonly reason:
+          | "required_lesson_unavailable"
+          | "tool_context_incomplete"
+          | "summary_context_incomplete";
         readonly plan: InstructionPlan;
         readonly advisory?: string;
       }

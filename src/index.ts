@@ -38,6 +38,20 @@ export {
   type ToolOutcome,
   type ToolReason,
 } from "./contracts/session";
+export {
+  type ActiveSummary,
+  type CommittedSummaryEvent,
+  SUMMARY_SCHEMA_VERSION,
+  type SummaryAuthorization,
+  type SummaryContext,
+  type SummaryLineage,
+  type SummaryProjection,
+  type SummaryProjectionResult,
+  type SummaryReadAuthorization,
+  type SummaryReadResponse,
+  type SummaryReceipt,
+  type SummaryReference,
+} from "./contracts/summary";
 export { planInstruction } from "./policy/plan";
 export type { MemoryLifecyclePort, MemoryPort } from "./ports/memory";
 export type {
@@ -52,4 +66,6 @@ export type {
   ToolDescriptor,
   ToolRequest,
 } from "./ports/session";
+export type { SummaryReadPort } from "./ports/summary";
 export { runInstruction } from "./session/run";
+export { projectCommittedSummary } from "./summaries/project";

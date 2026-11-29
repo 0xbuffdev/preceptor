@@ -13,7 +13,9 @@ import type {
   ToolOutcome,
 } from "../contracts/session";
 
+import type { SummaryContext } from "../contracts/summary";
 import type { MemoryPort } from "./memory";
+import type { SummaryReadPort } from "./summary";
 
 export type ToolDescriptor =
   | { readonly operation: "lesson.read"; readonly arguments: readonly [] }
@@ -97,6 +99,7 @@ export interface ModelInput {
     readonly learner: { readonly role: "learner"; readonly text: string };
     readonly history: readonly HistoryMessage[];
     readonly toolResults: readonly ToolContext[];
+    readonly committedSummary?: SummaryContext;
   };
   readonly tools: readonly ToolDescriptor[];
   readonly remaining: SessionLimits;
@@ -119,6 +122,7 @@ export interface ModelPort extends ModelIdentity {
 }
 
 export interface SessionPorts {
+  readonly summary?: SummaryReadPort;
   readonly memory?: MemoryPort;
   readonly model?: ModelPort;
   readonly lesson?: (

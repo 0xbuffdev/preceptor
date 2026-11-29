@@ -10,6 +10,7 @@ import { INTENTS } from "../contracts/vocabulary";
 import type { MemoryPort } from "../ports/memory";
 import type { ModelPort, SessionPorts } from "../ports/session";
 import { boundedArray, identifier, oneOf, record } from "./data";
+import { summaryReadAuthorization } from "./summary";
 
 const keys = Object.keys(SESSION_LIMITS) as (keyof SessionLimits)[];
 
@@ -38,7 +39,7 @@ export function effectiveLimits(
 }
 
 export function sessionOptions(value: unknown): SessionOptions | undefined {
-  const data = record(value, ["limits", "requiredLesson", "signal"]);
+  const data = record(value, ["limits", "requiredLesson", "signal", "summary"]);
   if (!data) return;
   const result = {
     limits: Object.hasOwn(data, "limits") ? limits(data.limits) : {},
@@ -46,7 +47,12 @@ export function sessionOptions(value: unknown): SessionOptions | undefined {
   };
   if (!result.limits || typeof result.requiredLesson !== "boolean") return;
   if (Object.hasOwn(data, "signal") && !(data.signal instanceof AbortSignal)) return;
+  const summary = Object.hasOwn(data, "summary")
+    ? summaryReadAuthorization(data.summary)
+    : undefined;
+  if (Object.hasOwn(data, "summary") && !summary) return;
   return {
+    ...(summary ? { summary } : {}),
     limits: result.limits,
     requiredLesson: result.requiredLesson,
     ...(data.signal instanceof AbortSignal ? { signal: data.signal } : {}),
@@ -89,7 +95,7 @@ export function sessionRequest(value: unknown): SessionRequest | undefined {
 }
 
 export function sessionPorts(value: unknown): SessionPorts | undefined {
-  const data = record(value, ["model", "lesson", "practice", "memory"]);
+  const data = record(value, ["model", "lesson", "practice", "memory", "summary"]);
   if (!data) return;
   let model: ModelPort | undefined;
   if (Object.hasOwn(data, "model")) {
@@ -128,8 +134,12 @@ export function sessionPorts(value: unknown): SessionPorts | undefined {
   }
   if (Object.hasOwn(data, "lesson") && typeof data.lesson !== "function") return;
   if (Object.hasOwn(data, "practice") && typeof data.practice !== "function") return;
+  if (Object.hasOwn(data, "summary") && typeof data.summary !== "function") return;
   return {
     ...(model ? { model } : {}),
+    ...(typeof data.summary === "function"
+      ? { summary: data.summary as NonNullable<SessionPorts["summary"]> }
+      : {}),
     ...(memory ? { memory } : {}),
     ...(typeof data.lesson === "function"
       ? { lesson: data.lesson as NonNullable<SessionPorts["lesson"]> }

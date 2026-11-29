@@ -4,7 +4,9 @@ import * as preceptor from "@0xbuff/preceptor";
 assert.deepEqual(Object.keys(preceptor).sort(), [
   "POLICY_REVISION",
   "SESSION_LIMITS",
+  "SUMMARY_SCHEMA_VERSION",
   "planInstruction",
+  "projectCommittedSummary",
   "runInstruction",
 ]);
 const host = {
@@ -68,3 +70,25 @@ const session = await preceptor.runInstruction(
 assert.equal(session.status, "completed");
 assert.equal(session.advisory, "Explain");
 assert.equal(session.usage.modelRequests, 1);
+
+const summaryAuth = {
+  scopeRef: "scope",
+  decisionId: "decision",
+  sourceRef: "source",
+  courseRef: "course",
+  outcomeRef: "outcome",
+  sourcePolicyRevision: "1",
+  consent: true,
+};
+const { consent, ...refs } = summaryAuth;
+assert.equal(consent, true);
+const projected = preceptor.projectCommittedSummary(summaryAuth, undefined, {
+  ...refs,
+  schemaVersion: preceptor.SUMMARY_SCHEMA_VERSION,
+  committed: true,
+  eventId: "event",
+  revision: 1,
+  disposition: "credited",
+});
+assert.equal(projected.status, "applied");
+assert.equal(projected.projection.summary.disposition, "credited");
